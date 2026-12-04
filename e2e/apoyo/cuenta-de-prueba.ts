@@ -52,6 +52,13 @@ export async function reiniciarLimiteDeIntentos(): Promise<void> {
   })
 }
 
+/** Aísla las pruebas de recuperación entre sí. Los escenarios de cuota corren en integración. */
+export async function reiniciarCuotaDeRecuperacion(): Promise<void> {
+  await conBaseDePruebas(async (conexion) => {
+    await conexion.db.execute(sql`DELETE FROM cuota_recuperacion`)
+  })
+}
+
 /**
  * Genera un enlace de recuperacion REAL (el token queda guardado en la base de pruebas, que usa el
  * servidor de los E2E) sin enviar ningun correo: el proveedor se reemplaza por uno que captura el

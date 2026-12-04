@@ -3,6 +3,7 @@
 import { startTransition, useEffect, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { EyeOff } from "lucide-react"
 import { crearProductoAccion, editarProductoAccion } from "@/app/admin/(panel)/productos/acciones"
 import type { ConsultaAdministrativa, EstadoFormularioProducto, ProductoAdministrativo } from "@/lib/modulos/productos/administracion-contrato"
 import { PendingButton } from "@/components/ui/pending-button"
@@ -92,8 +93,9 @@ export function FormularioProducto({ producto, categorias, cancelar, versionProp
   const pendiente = guardando || navegando
   useEffect(() => { alCambiarOcupado?.(pendiente) }, [pendiente, alCambiarOcupado])
   const formularioRef = useRef<HTMLFormElement>(null)
+  const tituloAlta = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
-    if (altaDesdeCompra) formularioRef.current?.querySelector<HTMLElement>("[name=nombre]")?.focus()
+    if (altaDesdeCompra) tituloAlta.current?.focus()
   }, [altaDesdeCompra])
   const router = useRouter()
   const errores = resultado.estado === "datos_invalidos" ? resultado.errores : {}
@@ -154,12 +156,11 @@ export function FormularioProducto({ producto, categorias, cancelar, versionProp
     </div>
   }
 
-  return <PanelAdmin>
-    <TituloPanel titulo="Datos del producto" />
-    <form ref={formularioRef} onSubmit={enviar} noValidate aria-label={producto ? "Editar producto" : "Nuevo producto"} className="space-y-5 px-5 pb-6 lg:px-6">
+  const contenido = <form ref={formularioRef} onSubmit={enviar} noValidate aria-label={producto ? "Editar producto" : "Nuevo producto"}
+    className={altaDesdeCompra ? "space-y-4" : "space-y-5 px-5 pb-6 lg:px-6"}>
       {producto && <><input type="hidden" name="id" value={producto.id} /><input type="hidden" name="version" value={Math.max(versionEsperada, versionPropia ?? 0)} /></>}
       <fieldset disabled={pendiente} className="min-w-0 space-y-4">
-        <legend className="mb-3 text-sm font-medium">Información básica</legend>
+        <legend className={altaDesdeCompra ? "sr-only" : "mb-3 text-sm font-medium"}>Información básica</legend>
         <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           {campo("nombre")}
           {campo("precio")}
@@ -193,9 +194,7 @@ export function FormularioProducto({ producto, categorias, cancelar, versionProp
           </div>}
         </div>
       </fieldset>
-      {altaDesdeCompra
-        ? <p className="text-sm text-muted-foreground">El producto se guarda como oculto. El stock se sumará al confirmar la compra.</p>
-        : <div className="border-t border-border/60 pt-4">
+      {!altaDesdeCompra && <div className="border-t border-border/60 pt-4">
         <fieldset disabled={pendiente} className="min-w-0 space-y-4">
           <legend className="mb-3 text-sm font-medium">Detalles adicionales (opcional)</legend>
           <div className="grid min-w-0 gap-4 md:grid-cols-2">
@@ -216,10 +215,21 @@ export function FormularioProducto({ producto, categorias, cancelar, versionProp
         {resultado.estado === "sesion_requerida" && <Link href="/admin/login" className="underline">Iniciar sesión</Link>}
         {(resultado.estado === "conflicto_version" || resultado.estado === "no_encontrado") && <Button type="button" variant="outline" onClick={() => { window.location.reload() }}>Recargar datos</Button>}
       </div>}
-      <div className="flex flex-wrap gap-3 md:justify-end">
-        {accionCancelar ?? <Button type="button" variant="outline" className="border-destructive/35 text-destructive hover:bg-destructive/5" disabled={pendiente} onClick={cancelar}>Cancelar</Button>}
-        <PendingButton className="min-h-11" pending={pendiente} pendingLabel="Guardando…" type="submit" disabled={pendiente || opcionesCategorias.length === 0}>{producto ? "Guardar cambios" : altaDesdeCompra ? "Crear y volver a la compra" : "Guardar y continuar"}</PendingButton>
+      <div className={altaDesdeCompra ? "grid gap-2 border-t border-border pt-4 sm:flex sm:justify-end" : "flex flex-wrap gap-3 md:justify-end"}>
+        {accionCancelar ?? <Button type="button" variant="outline" className={altaDesdeCompra ? "order-2 min-h-11 sm:order-none" : "border-destructive/35 text-destructive hover:bg-destructive/5"}
+          disabled={pendiente} onClick={cancelar}>Cancelar</Button>}
+        <PendingButton className="min-h-11" pending={pendiente} pendingLabel="Guardando…" type="submit" disabled={pendiente || opcionesCategorias.length === 0}>{producto ? "Guardar cambios" : altaDesdeCompra ? "Crear y agregar a la compra" : "Guardar y continuar"}</PendingButton>
       </div>
     </form>
-  </PanelAdmin>
+
+  if (altaDesdeCompra) return <section className="mx-auto max-w-lg space-y-5" aria-label="Alta rápida de producto">
+    <h3 ref={tituloAlta} tabIndex={-1} className="font-serif text-2xl focus:outline-none">Crear producto nuevo</h3>
+    <div className="flex gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5 text-sm">
+      <EyeOff aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+      <div><p className="font-semibold">Se crea oculto</p><p className="text-muted-foreground">El stock se suma al registrar la compra.</p></div>
+    </div>
+    {contenido}
+  </section>
+
+  return <PanelAdmin><TituloPanel titulo="Datos del producto" />{contenido}</PanelAdmin>
 }

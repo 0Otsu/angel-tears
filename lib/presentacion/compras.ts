@@ -9,12 +9,6 @@ export function formatearFechaCompra(iso: string): string {
   return anio && mes && dia ? `${dia}/${mes}/${anio}` : iso
 }
 
-/** Fecha local de hoy como `YYYY-MM-DD`: la que propone el formulario para la fecha de la compra. */
-export function hoyEnFormatoIso(ahora: Date = new Date()): string {
-  const dos = (n: number) => String(n).padStart(2, "0")
-  return `${ahora.getFullYear()}-${dos(ahora.getMonth() + 1)}-${dos(ahora.getDate())}`
-}
-
 export function etiquetaEstadoCompra(estado: EstadoCompra): string {
   return estado === "CONFIRMADA" ? "Confirmada" : "Anulada"
 }

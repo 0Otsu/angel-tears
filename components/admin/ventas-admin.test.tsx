@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { ProductoParaVender } from "@/lib/modulos/ventas/administracion-contrato"
 import type { ResumenVenta, VentaDetalle } from "@/lib/modulos/ventas/contrato"
+import { fechaComercialIso } from "@/lib/presentacion/fecha-operacion"
 import { VentasAdmin, type FiltrosVentas } from "./ventas-admin"
 
 const { registrar, anular, detalle, refresh } = vi.hoisted(() => ({ registrar: vi.fn(), anular: vi.fn(), detalle: vi.fn(), refresh: vi.fn() }))
@@ -104,7 +105,7 @@ describe("registrar venta", () => {
   it("propone la fecha de hoy y distingue productos agotados", () => {
     abrir()
 
-    expect((screen.getByLabelText("Fecha de la venta *") as HTMLInputElement).value).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(screen.getByRole("button", { name: /^Fecha de la venta, \d{2}\/\d{2}\/\d{4}$/ })).toBeTruthy()
     expect((screen.getByRole("button", { name: "Collar, sin stock" }) as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByRole("button", { name: /^Agregar Anillo/ }) as HTMLButtonElement).disabled).toBe(false)
     expect(screen.queryByLabelText(/Comprador/)).toBeNull()
@@ -128,14 +129,14 @@ describe("registrar venta", () => {
   it("envía el contenido y permite iniciar otra venta con una clave nueva", async () => {
     registrar.mockResolvedValue({ estado: "ok", repetido: false, venta: ventaDetalle() })
     abrir()
-    fireEvent.change(screen.getByLabelText("Fecha de la venta *"), { target: { value: "2026-11-05" } })
+    const fechaInicial = fechaComercialIso()
     elegir("p1", "2")
     confirmar()
 
     await screen.findByRole("heading", { name: "Venta registrada" })
     expect(registrar).toHaveBeenCalledTimes(1)
     expect(registrar.mock.calls[0][0]).toMatchObject({
-      comprador: "", fechaOperacion: "2026-11-05", lineas: [{ productoId: "p1", cantidad: "2" }],
+      comprador: "", fechaOperacion: fechaInicial, lineas: [{ productoId: "p1", cantidad: "2" }],
     })
     expect(registrar.mock.calls[0][0].claveSolicitud).toMatch(/^[0-9a-f-]{36}$/)
     fireEvent.click(screen.getByRole("button", { name: "Nueva venta" }))

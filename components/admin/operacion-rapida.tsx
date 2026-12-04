@@ -31,12 +31,13 @@ function normalizarBusqueda(valor: string) {
   return valor.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("es").trim()
 }
 
-export function SelectorProductosOperacion({ productos, seleccionados, alSeleccionar, venta = false, accion }: {
+export function SelectorProductosOperacion({ productos, seleccionados, alSeleccionar, venta = false, accion, aviso }: {
   productos: readonly ProductoSelector[]
   seleccionados: ReadonlyMap<string, number>
   alSeleccionar: (productoId: string) => void
   venta?: boolean
   accion?: ReactNode
+  aviso?: string
 }) {
   const id = useId()
   const [busqueda, buscar] = useState("")
@@ -53,51 +54,51 @@ export function SelectorProductosOperacion({ productos, seleccionados, alSelecci
   const inicio = actual * TAMANO_PAGINA
 
   return <section aria-label="Selección de productos" className="min-w-0 space-y-3">
-    <div className="sticky top-0 z-10 -mx-4 grid gap-2 border-b border-border bg-background px-4 py-2 sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:border-0 lg:p-0"
-      style={{ gridTemplateColumns: categorias.length > 1 ? "minmax(0, 1fr) minmax(0, 0.65fr)" : "minmax(0, 1fr)" }}>
-      <div className="min-w-0 space-y-1">
-        <Label htmlFor={id}>Buscar producto</Label>
-        <div className="relative">
-          <Search aria-hidden className="pointer-events-none absolute left-3 top-3.5 size-4 text-muted-foreground" />
-          <Input ref={buscador} id={id} type="search" value={busqueda} placeholder="Ej. pulsera"
-            className="h-11 pl-9" autoComplete="off" onChange={e => { buscar(e.target.value); irAPagina(0) }} />
+    <div className="sticky top-0 z-10 -mx-4 space-y-2 border-b border-border bg-background px-4 py-2 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
+      <div className={cn("grid gap-2", categorias.length > 1 && "grid-cols-[minmax(0,1fr)_minmax(0,0.65fr)]")}>
+        <div className="min-w-0 space-y-1">
+          <Label htmlFor={id}>Buscar producto</Label>
+          <div className="relative">
+            <Search aria-hidden className="pointer-events-none absolute left-3 top-3.5 size-4 text-muted-foreground" />
+            <Input ref={buscador} id={id} type="search" value={busqueda} placeholder="Ej. pulsera"
+              className="h-11 pl-9" autoComplete="off" onChange={e => { buscar(e.target.value); irAPagina(0) }} />
+          </div>
         </div>
+        {categorias.length > 1 && <div className="min-w-0 space-y-1">
+          <Label htmlFor={id + "-categoria"}>Categoría</Label>
+          <select id={id + "-categoria"} value={categoria} onChange={e => { filtrar(e.target.value); irAPagina(0) }}
+            className="h-11 w-full rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-2 focus-visible:outline-primary">
+            <option value="">Todas</option>{categorias.map(n => <option key={n}>{n}</option>)}
+          </select>
+        </div>}
       </div>
-      {categorias.length > 1 && <div className="min-w-0 space-y-1">
-        <Label htmlFor={id + "-categoria"}>Categoría</Label>
-        <select id={id + "-categoria"} value={categoria} onChange={e => { filtrar(e.target.value); irAPagina(0) }}
-          className="h-11 w-full rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-2 focus-visible:outline-primary">
-          <option value="">Todas</option>{categorias.map(n => <option key={n}>{n}</option>)}
-        </select>
-      </div>}
-    </div>
-    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-      <p role="status" className="text-xs text-muted-foreground">{coincidencias.length
-        ? `${inicio + 1}–${Math.min(inicio + TAMANO_PAGINA, coincidencias.length)} de ${coincidencias.length}`
-        : productos.length ? "No hay coincidencias." : "Todavía no hay productos disponibles."}</p>
       {accion}
     </div>
-    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+    {aviso && <p role="status" className="rounded-lg bg-success-subtle px-3 py-2 text-sm text-success">{aviso}</p>}
+    <p role="status" className={cn("text-xs text-muted-foreground", !coincidencias.length && "py-4 text-center text-sm")}>{coincidencias.length
+        ? `${inicio + 1}–${Math.min(inicio + TAMANO_PAGINA, coincidencias.length)} de ${coincidencias.length}`
+        : productos.length ? "No hay coincidencias." : "Todavía no hay productos disponibles."}</p>
+    {coincidencias.length > 0 && <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
       {coincidencias.slice(inicio, inicio + TAMANO_PAGINA).map(({ producto: p }) => {
         const cantidad = seleccionados.get(p.productoId)
         const agotado = venta && p.saldo === 0
         return <li key={p.productoId} className="min-w-0">
           <button type="button" onClick={() => alSeleccionar(p.productoId)} disabled={agotado}
             aria-label={agotado ? `${p.nombre}, sin stock` : `Agregar ${p.nombre}, ${p.saldo} en stock${p.precio !== undefined ? `, ${formatearPrecioPublico(p.precio)}` : ""}${cantidad ? `, ${cantidad} en la selección` : ""}`}
-            className={cn("group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-xl border bg-background text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-70", cantidad ? "border-primary" : "border-border hover:border-primary")}>
+            className={cn("flex h-full w-full min-w-0 flex-col overflow-hidden rounded-xl border bg-background text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-70", cantidad ? "border-brand-border bg-brand/15" : "border-border hover:border-primary")}>
             <span className="relative flex h-[clamp(4rem,19vw,6rem)] w-full items-center justify-center overflow-hidden bg-card text-muted-foreground lg:aspect-[3/2] lg:h-auto">
               {p.imagenUrl ? <ImagenProducto src={p.imagenUrl} alt="" fill sizes="(max-width: 1023px) 45vw, 180px" className="object-cover" /> : <ImageOff className="size-5" aria-hidden />}
               {!!cantidad && <span aria-hidden className="absolute right-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-brand px-2 py-1 text-xs font-semibold text-brand-foreground"><Check className="size-3" />{cantidad}</span>}
             </span>
-            <span className="grid w-full gap-1 p-2.5">
-              <span className="text-sm font-semibold leading-snug [overflow-wrap:anywhere]">{p.nombre}</span>
-              {p.precio !== undefined && <span className="text-sm font-medium tabular-nums [overflow-wrap:anywhere]">{formatearPrecioPublico(p.precio)}</span>}
+            <span className="grid w-full gap-1 p-2">
+              <span className="text-sm font-semibold leading-tight [overflow-wrap:anywhere]">{p.nombre}</span>
+              {p.precio !== undefined && <span className="text-sm font-medium leading-tight tabular-nums [overflow-wrap:anywhere]">{formatearPrecioPublico(p.precio)}</span>}
               <span className="text-xs text-muted-foreground">{p.saldo === 0 ? "Sin stock" : `${p.saldo} en stock`}</span>
             </span>
           </button>
         </li>
       })}
-    </ul>
+    </ul>}
     {ultimaPagina > 0 && <div className="flex flex-wrap gap-2">
       <Button type="button" variant="outline" className="min-h-11" disabled={actual === 0} onClick={() => irAPagina(actual - 1)}>Anterior</Button>
       <Button type="button" variant="outline" className="min-h-11" disabled={actual === ultimaPagina} onClick={() => irAPagina(actual + 1)}>Siguiente</Button>
@@ -105,26 +106,54 @@ export function SelectorProductosOperacion({ productos, seleccionados, alSelecci
   </section>
 }
 
-export function CantidadOperacion({ nombre, id, valor, cambiar, quitar, error }: {
+export function ProductoEnRevision({ nombre, imagenUrl, detalle, accion }: {
+  nombre: string
+  imagenUrl?: string
+  detalle?: ReactNode
+  accion?: ReactNode
+}) {
+  return <div className="flex min-w-0 items-start gap-2.5">
+    {imagenUrl && <span className="relative size-11 shrink-0 overflow-hidden rounded-md bg-card">
+      <ImagenProducto src={imagenUrl} alt="" fill sizes="44px" className="object-cover" />
+    </span>}
+    <div className="min-w-0 flex-1 space-y-0.5">
+      <h4 className="text-sm font-semibold leading-snug [overflow-wrap:anywhere]">{nombre}</h4>
+      {detalle && <div className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{detalle}</div>}
+    </div>
+    {accion}
+  </div>
+}
+
+export function ImporteLinea({ subtotal }: { subtotal?: string | null }) {
+  return <div className="min-w-0 text-right [overflow-wrap:anywhere]">
+    <p className="text-xs text-muted-foreground">Subtotal</p>
+    <p className="text-sm font-semibold tabular-nums">{subtotal ? formatearPrecioPublico(subtotal) : "—"}</p>
+  </div>
+}
+
+export function QuitarLineaOperacion({ nombre, quitar }: { nombre: string; quitar: () => void }) {
+  return <Button type="button" size="icon" variant="ghost" className="size-11 text-destructive" aria-label={`Quitar ${nombre}`} onClick={quitar}>
+    <Trash2 aria-hidden />
+  </Button>
+}
+
+export function CantidadOperacion({ nombre, id, valor, cambiar, error }: {
   nombre: string
   id: string
   valor: string
   cambiar: (cantidad: string) => void
-  quitar: () => void
   error?: string
 }) {
   const cantidad = cantidadParaVista(valor)
-  return <div className="space-y-1">
-    <Label htmlFor={id}>Cantidad <span className="sr-only">de {nombre}</span></Label>
-    <div className="flex flex-wrap items-center gap-1">
-      <Button type="button" variant="outline" className="size-11" aria-label={`Disminuir cantidad de ${nombre}`}
+  return <div className="min-w-0 space-y-1">
+    <Label htmlFor={id} className="text-xs">Cantidad <span className="sr-only">de {nombre}</span></Label>
+    <div className="flex w-fit max-w-full items-center rounded-lg border border-input bg-background focus-within:border-ring">
+      <Button type="button" size="icon" variant="ghost" className="size-10" aria-label={`Disminuir cantidad de ${nombre}`}
         disabled={cantidad <= 1} onClick={() => cambiar(String(cantidad - 1))}><Minus aria-hidden /></Button>
-      <Input id={id} name="cantidad" type="text" inputMode="numeric" value={valor} required className="h-11 w-14 px-1 text-center tabular-nums"
+      <Input id={id} name="cantidad" type="text" inputMode="numeric" value={valor} required className="h-10 w-10 min-w-0 rounded-none border-0 px-0 text-center tabular-nums shadow-none"
         aria-invalid={Boolean(error)} aria-describedby={error ? id + "-error" : undefined} onChange={e => cambiar(e.target.value)} />
-      <Button type="button" variant="outline" className="size-11" aria-label={`Aumentar cantidad de ${nombre}`}
+      <Button type="button" size="icon" variant="ghost" className="size-10" aria-label={`Aumentar cantidad de ${nombre}`}
         onClick={() => cambiar(String(cantidad + 1))}><Plus aria-hidden /></Button>
-      <Button type="button" variant="ghost" className="size-11 text-destructive" aria-label={`Quitar ${nombre}`}
-        onClick={quitar}><Trash2 aria-hidden /></Button>
     </div>
     {error && <p id={id + "-error"} className="text-sm text-destructive">{error}</p>}
   </div>
@@ -229,7 +258,7 @@ export function FormularioOperacionRapida({ nombre, tituloRevision, formulario, 
     onKeyDown={e => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault() }}
     className="flex min-h-0 grow flex-col">
     <div className="shrink-0 px-4 pt-2 sm:px-6 lg:hidden">
-      <p className="text-xs font-medium text-muted-foreground">Paso {revisando ? 2 : 1} de 3</p>
+      <p className="text-xs font-semibold text-muted-foreground">Paso {revisando ? 2 : 1} de 3</p>
       <h3 tabIndex={-1} ref={encabezado} className="font-serif text-xl focus:outline-none">{cabecera}</h3>
     </div>
     <div ref={cuerpo} data-cuerpo-operacion className="min-h-0 grow overflow-y-auto overscroll-contain px-4 pb-4 sm:px-6 lg:pt-4">
@@ -252,7 +281,7 @@ export function FormularioOperacionRapida({ nombre, tituloRevision, formulario, 
         </div>
         <div role="status" aria-label={etiquetaTotal} className={cn("min-w-0 break-words", !revisando && !totalEnSeleccion && "hidden lg:block")}>
           <p className="text-xs text-muted-foreground">{totalParcial ? "Total parcial · faltan costos" : etiquetaTotal}</p>
-          <p className="text-xl font-semibold tabular-nums [overflow-wrap:anywhere]">{formatearPrecioPublico(total)}</p>
+          <p className="text-2xl font-semibold leading-tight tabular-nums [overflow-wrap:anywhere]">{formatearPrecioPublico(total)}</p>
         </div>
         {!revisando && <Button type="button" className="min-h-11 w-full lg:hidden" disabled={!productosSeleccionados || bloqueado} onClick={revisar}>
           Continuar <ArrowRight aria-hidden />

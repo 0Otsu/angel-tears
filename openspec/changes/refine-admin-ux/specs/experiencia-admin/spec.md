@@ -15,6 +15,12 @@ Ventas y Compras SHALL ofrecer búsqueda, selección directa y cantidades de los
 - **WHEN** se registra una venta desde el nuevo flujo
 - **THEN** el comprador queda vacío y las ventas históricas conservan sus datos
 
+#### Scenario: Fecha comercial localizada
+
+- **WHEN** la administradora inicia una venta o compra y abre el calendario en revisión
+- **THEN** la fecha inicial corresponde al día comercial argentino y el calendario presenta días, meses y controles en español
+- **AND** puede elegir y guardar otra fecha admitida y el foco vuelve al control de fecha
+
 #### Scenario: Confirmación y nueva operación
 
 - **WHEN** la administradora confirma una operación válida
@@ -33,6 +39,7 @@ Compras SHALL mantener costos por línea y permitir crear un producto con los da
 
 - **WHEN** el mismo producto se recibe en dos líneas con costos distintos
 - **THEN** se conserva cada costo y el saldo suma la cantidad de ambas líneas al confirmar
+- **AND** la revisión agrupa las líneas bajo el producto y la opción para agregar otro costo se muestra en el menú de ese producto
 
 #### Scenario: Costo aún sin completar
 
@@ -43,6 +50,12 @@ Compras SHALL mantener costos por línea y permitir crear un producto con los da
 
 - **WHEN** la administradora confirma el alta de un producto nuevo desde el registro
 - **THEN** el producto queda oculto con saldo cero y se agrega a la selección conservando las otras líneas
+
+#### Scenario: Crear producto a partir de una búsqueda vacía
+
+- **WHEN** la búsqueda de productos no tiene coincidencias
+- **THEN** «Crear producto nuevo» permanece disponible junto al buscador
+- **AND** al cancelar el alta se conservan la búsqueda y el borrador de compra
 
 ### Requirement: Tarjetas y acciones de Productos
 

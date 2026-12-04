@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { ProductoParaVender } from "@/lib/modulos/ventas/administracion-contrato"
-import { estimarVenta, etiquetaEstadoVenta, formatearFechaOperacion, hoyEnFormatoIso } from "@/lib/presentacion/ventas"
+import { estimarVenta, etiquetaEstadoVenta, formatearFechaOperacion } from "@/lib/presentacion/ventas"
+import { fechaComercialIso } from "@/lib/presentacion/fecha-operacion"
 
 const productos: ProductoParaVender[] = [
   { productoId: "a", nombre: "Anillo", categoriaNombre: "Anillos", precio: "10.10", saldo: 5 },
@@ -14,7 +15,8 @@ describe("presentacion de ventas", () => {
   })
 
   it("propone la fecha local de hoy", () => {
-    expect(hoyEnFormatoIso(new Date(2026, 0, 9, 23, 59))).toBe("2026-01-09")
+    expect(fechaComercialIso(new Date("2026-12-01T02:59:59Z"))).toBe("2026-11-30")
+    expect(fechaComercialIso(new Date("2026-12-01T03:00:00Z"))).toBe("2026-12-01")
   })
 
   it("traduce el estado", () => {

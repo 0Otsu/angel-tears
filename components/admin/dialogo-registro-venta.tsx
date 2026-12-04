@@ -3,13 +3,13 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { registrarVentaAccion } from "@/app/admin/(panel)/ventas/acciones"
 import { formatearPrecioPublico } from "@/lib/modulos/catalogo/presentacion"
 import type { ProductoParaVender, ResultadoRegistroAdmin } from "@/lib/modulos/ventas/administracion-contrato"
-import { estimarVenta, hoyEnFormatoIso, type LineaFormularioVenta } from "@/lib/presentacion/ventas"
-import { CantidadOperacion, ConfirmacionOperacion, DialogoOperacionRapida, FormularioOperacionRapida, SelectorProductosOperacion, cantidadParaVista, enfocarErrorOperacion } from "./operacion-rapida"
+import { estimarVenta, type LineaFormularioVenta } from "@/lib/presentacion/ventas"
+import { fechaComercialIso } from "@/lib/presentacion/fecha-operacion"
+import { FechaOperacion } from "./fecha-operacion"
+import { CantidadOperacion, ConfirmacionOperacion, DialogoOperacionRapida, FormularioOperacionRapida, ImporteLinea, ProductoEnRevision, QuitarLineaOperacion, SelectorProductosOperacion, cantidadParaVista, enfocarErrorOperacion } from "./operacion-rapida"
 
 export function DialogoRegistroVenta({ productos, alGuardar }: { productos: ProductoParaVender[]; alGuardar: (texto: string) => void }) {
   const router = useRouter()
@@ -32,7 +32,7 @@ export function DialogoRegistroVenta({ productos, alGuardar }: { productos: Prod
 
   function reiniciar() {
     solicitud.current = crypto.randomUUID()
-    setFecha(hoyEnFormatoIso())
+    setFecha(fechaComercialIso())
     setLineas([])
     setResultado(null)
   }
@@ -110,29 +110,29 @@ export function DialogoRegistroVenta({ productos, alGuardar }: { productos: Prod
         etiquetaTotal="Total estimado" confirmar={pendiente ? "Reintentar venta" : "Registrar venta"}
         enviando={enviando} bloqueado={enviando || pendiente} disabled={lineas.length === 0 || resultado?.estado === "conflicto_solicitud"}
         selector={<SelectorProductosOperacion productos={productos} seleccionados={seleccionados} alSeleccionar={agregar} venta />}
-        resumen={lineas.length ? <ul className="space-y-3">
+        resumen={lineas.length ? <ul className="space-y-2.5">
           {lineas.map((linea, i) => {
-            const nombre = productosPorId.get(linea.productoId)?.nombre ?? "Producto no disponible"
+            const producto = productosPorId.get(linea.productoId)
+            const nombre = producto?.nombre ?? "Producto no disponible"
             const error = errores.porLinea?.find(l => l.linea === i)
             const faltante = estimacion.faltantes.find(f => f.productoId === linea.productoId)
             const subtotal = estimacion.subtotales[i]
-            return <li key={linea.productoId} className="space-y-2 rounded-xl border border-border bg-background p-3">
-              <div className="flex flex-wrap justify-between gap-1 text-sm font-semibold">
-                <span className="[overflow-wrap:anywhere]">{nombre}</span>
-                <span className="tabular-nums [overflow-wrap:anywhere]">{subtotal ? formatearPrecioPublico(subtotal) : "—"}</span>
-              </div>
+            return <li key={linea.productoId} className="space-y-2 rounded-xl border border-border bg-background px-3 py-2.5">
+              <ProductoEnRevision nombre={nombre} imagenUrl={producto?.imagenUrl}
+                detalle={producto && <>{formatearPrecioPublico(producto.precio)} por unidad</>}
+                accion={<QuitarLineaOperacion nombre={nombre} quitar={() => actualizarLinea(linea.productoId)} />} />
               {error?.productoId && <p tabIndex={-1} data-error-operacion className="text-sm text-destructive">{error.productoId}</p>}
-              <CantidadOperacion id={`venta-cantidad-${linea.productoId}`} nombre={nombre} valor={linea.cantidad} error={error?.cantidad}
-                cambiar={cantidad => actualizarLinea(linea.productoId, cantidad)} quitar={() => actualizarLinea(linea.productoId)} />
-              {faltante && <p className="text-xs text-destructive">Saldo consultado: {faltante.disponible}. El servidor verifica el stock al confirmar.</p>}
+              <div className="flex items-end justify-between gap-2">
+                <CantidadOperacion id={`venta-cantidad-${linea.productoId}`} nombre={nombre} valor={linea.cantidad} error={error?.cantidad}
+                  cambiar={cantidad => actualizarLinea(linea.productoId, cantidad)} />
+                <ImporteLinea subtotal={subtotal} />
+              </div>
+              {faltante && <p className="text-xs text-destructive">Hay {faltante.disponible} en stock. Revisá la cantidad.</p>}
             </li>
           })}
         </ul> : <p className="text-sm text-muted-foreground">Agregá un producto para empezar.</p>}
-        datos={<div className="min-w-0 space-y-1"><Label htmlFor="venta-fecha">Fecha de la venta *</Label>
-          <Input id="venta-fecha" type="date" value={fecha} onChange={e => { setFecha(e.target.value); setResultado(null) }} required
-            aria-invalid={Boolean(errores.fechaOperacion)} aria-describedby={errores.fechaOperacion ? "venta-error-fecha" : undefined} className="min-h-11 min-w-0" />
-          {errores.fechaOperacion && <p id="venta-error-fecha" className="text-sm text-destructive">{errores.fechaOperacion}</p>}
-        </div>}
+        datos={<FechaOperacion etiqueta="Fecha de la venta" valor={fecha} error={errores.fechaOperacion}
+          cambiar={valor => { setFecha(valor); setResultado(null) }} />}
         error={mensaje && <div role="alert" tabIndex={-1} data-error-operacion className="text-sm text-destructive">
           {mensaje}{resultado?.estado === "sesion_requerida" && <><br /><Link href="/admin/login" className="underline">Iniciar sesión</Link></>}
         </div>} />}

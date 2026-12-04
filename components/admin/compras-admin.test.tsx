@@ -87,8 +87,8 @@ describe("registrar compra", () => {
     registrar.mockResolvedValue({ estado: "ok", repetido: false, compra: detalleDe(compras[0]) })
     abrir(); completar()
     fireEvent.change(screen.getByLabelText("Proveedor (opcional)"), { target: { value: proveedores[0].id } })
-    fireEvent.change(screen.getByLabelText("Nota (opcional)"), { target: { value: "Pedido" } })
-    expect(screen.getByLabelText("Subtotal del producto 1").textContent).toContain("502,50")
+    fireEvent.change(screen.getByLabelText("Observaciones (opcional)"), { target: { value: "Pedido" } })
+    expect(within(screen.getByRole("region", { name: "Resumen de productos" })).getByText("$502,50")).toBeTruthy()
     enviar()
     await screen.findByRole("heading", { name: "Compra registrada" })
     expect(registrar).toHaveBeenCalledWith({
@@ -105,7 +105,10 @@ describe("registrar compra", () => {
     registrar.mockResolvedValue({ estado: "ok", repetido: false, compra: detalleDe(compras[0]) })
     abrir()
     completar()
-    const separar = () => fireEvent.click(screen.getByRole("button", { name: "Agregar otra línea de Anillo con otro costo" }))
+    const separar = () => {
+      fireEvent.keyDown(screen.getByRole("button", { name: "Opciones de Anillo" }), { key: "Enter" })
+      fireEvent.click(screen.getByRole("menuitem", { name: "Agregar unidades con otro costo" }))
+    }
     separar()
     fireEvent.click(screen.getByRole("button", { name: "Quitar Anillo, línea 2" }))
     expect(screen.queryByLabelText("Costo unitario de Anillo, línea 2")).toBeNull()

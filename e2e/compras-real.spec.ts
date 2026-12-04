@@ -97,10 +97,10 @@ for (const [vista, width, height] of [["desktop", 1280, 900], ["mobile", 390, 84
 
     // Compra valida con proveedor, nota y coma decimal.
     await costo.fill("100,50")
-    await dialogo.getByText("Datos de la compra", { exact: true }).click()
+    await dialogo.getByText("Proveedor y observaciones").click()
     await dialogo.getByLabel("Proveedor (opcional)").selectOption({ label: PROVEEDOR })
-    await dialogo.getByLabel("Nota (opcional)").fill("Pedido E2E")
-    await expect(dialogo.getByLabel("Subtotal del producto 1")).toContainText("502,50")
+    await dialogo.getByLabel("Observaciones (opcional)").fill("Pedido E2E")
+    await expect(dialogo.getByRole("region", { name: "Resumen de productos" }).getByText("$502,50")).toBeVisible()
     await dialogo.getByRole("button", { name: "Registrar compra" }).click()
     await expect(dialogo.getByRole("heading", { name: "Compra registrada" })).toBeVisible()
     await dialogo.getByRole("button", { name: "Nueva compra" }).click()

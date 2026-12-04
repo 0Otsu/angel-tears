@@ -5,6 +5,7 @@ import {
   borrarCuentaDePrueba,
   crearCuentaDePrueba,
   generarTokenDeRecuperacion,
+  reiniciarCuotaDeRecuperacion,
   reiniciarLimiteDeIntentos,
   vencerEnlacesDeRecuperacion,
 } from "./apoyo/cuenta-de-prueba"
@@ -45,6 +46,7 @@ test.describe("recuperacion de contrasena", () => {
   test.beforeEach(async () => {
     await crearCuentaDePrueba()
     await reiniciarLimiteDeIntentos()
+    await reiniciarCuotaDeRecuperacion()
   })
 
   test.afterAll(async () => {

@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest"
-import { estimarCompra, etiquetaEstadoCompra, formatearFechaCompra, hoyEnFormatoIso, normalizarCosto } from "@/lib/presentacion/compras"
+import { estimarCompra, etiquetaEstadoCompra, formatearFechaCompra, normalizarCosto } from "@/lib/presentacion/compras"
 
 describe("presentacion de compras", () => {
   it("formatea la fecha sin pasar por Date y propone hoy en hora local", () => {
     expect(formatearFechaCompra("2026-11-05")).toBe("05/11/2026")
     expect(formatearFechaCompra("raro")).toBe("raro")
-    expect(hoyEnFormatoIso(new Date(2026, 0, 9, 23, 59))).toBe("2026-01-09")
   })
 
   it("etiqueta los estados", () => {
