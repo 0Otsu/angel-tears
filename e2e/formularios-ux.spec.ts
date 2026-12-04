@@ -53,11 +53,14 @@ test("labels, required, errores asociados, teclado, zoom y accesibilidad respons
     const id = await input.getAttribute("aria-describedby"); expect(id).toBeTruthy(); await expect(page.locator(`[id="${id}"]`)).toBeVisible()
   }
   await page.getByLabel("Nombre *").fill("Pulsera Olivia")
-  for (const label of ["Precio de venta (ARS) *", "Descripción", "Material", "Medidas", "Color", "Cuidados", "Categoría *"]) {
-    await page.keyboard.press("Tab"); const input = page.getByLabel(label); await expect(input).toBeFocused()
+  const orden = [page.getByLabel("Precio de venta (ARS) *"), page.getByRole("button", { name: "Nueva categoría" }),
+    ...["Categoría *", "Stock inicial", "Descripción", "Cuidados", "Material", "Medidas", "Color"].map(label => page.getByLabel(label, { exact: true }))]
+  for (const input of orden) {
+    await page.keyboard.press("Tab"); await expect(input).toBeFocused()
     expect(await input.evaluate(e => { const c = getComputedStyle(e); return c.boxShadow !== "none" || c.outlineStyle !== "none" })).toBe(true)
   }
   const primeraCategoria = await page.getByLabel("Categoría *").locator("option").nth(1).getAttribute("value")
+  await page.getByLabel("Categoría *").focus()
   await page.keyboard.press("ArrowDown"); await expect(page.getByLabel("Categoría *")).toHaveValue(primeraCategoria!)
   await page.getByLabel("Precio de venta (ARS) *").fill("33000,555")
   await form.getByRole("button", { name: "Guardar y continuar", exact: true }).click()

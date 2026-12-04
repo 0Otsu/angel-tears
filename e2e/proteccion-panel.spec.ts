@@ -67,7 +67,7 @@ test.describe("proteccion del panel de administracion", () => {
     await expect(page.getByText(EMAIL_DE_PRUEBA, { exact: true })).toBeVisible()
     await expect(page.getByText(/usuario mock/i)).toHaveCount(0)
     await page.goto("/admin/stock")
-    await expect(page).toHaveURL(/\/admin\/stock$/)
+    await expect(page).toHaveURL(/\/admin\/productos$/)
     await expect(navegacionDelPanel(page)).toBeVisible()
   })
 
@@ -106,7 +106,8 @@ test.describe("proteccion del panel de administracion", () => {
   test("cerrar sesion invalida el acceso: volver o abrir el panel pide el login", async ({ page, context }) => {
     await iniciarSesionPorLaInterfaz(page)
 
-    await page.getByRole("button", { name: "Cerrar sesión" }).click()
+    await page.getByRole("button", { name: /^Menú de usuario/ }).click()
+    await page.getByRole("menuitem", { name: "Cerrar sesión" }).click()
 
     await expect(page).toHaveURL(/\/admin\/login$/)
     expect((await context.cookies()).some((c) => /session_token/.test(c.name) && c.value !== "")).toBe(false)
