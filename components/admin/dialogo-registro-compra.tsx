@@ -149,8 +149,8 @@ export function DialogoRegistroCompra({ productos, proveedores, categorias, alGu
         enviando={enviando} bloqueado={enviando || pendiente} disabled={lineas.length === 0 || resultado?.estado === "conflicto_solicitud"}
         selector={<>
           {avisoAlta && <p role="status" className="rounded-lg bg-success-subtle p-3 text-sm text-success">{avisoAlta}</p>}
-          <SelectorProductosOperacion productos={catalogo} seleccionados={seleccionados} alSeleccionar={agregar} />
-          {categorias && <Button type="button" variant="outline" className="min-h-11" onClick={() => mostrarAlta(true)}><Plus aria-hidden /> Crear producto</Button>}
+          <SelectorProductosOperacion productos={catalogo} seleccionados={seleccionados} alSeleccionar={agregar}
+            accion={categorias && <Button type="button" variant="outline" className="min-h-11" onClick={() => mostrarAlta(true)}><Plus aria-hidden /> Crear producto</Button>} />
         </>}
         resumen={lineas.length ? <ul className="space-y-3">
           {lineas.map((linea, i) => {

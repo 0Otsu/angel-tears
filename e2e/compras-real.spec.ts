@@ -110,7 +110,8 @@ for (const [vista, width, height] of [["desktop", 1280, 900], ["mobile", 390, 84
 
     // El stock aumento en Inventario.
     await page.goto("/admin/stock")
-    await expect(page.getByRole("row").filter({ hasText: NOMBRE })).toContainText(/5\s*unidades/)
+    const tarjeta = page.getByRole("list", { name: "Productos registrados" }).getByRole("listitem").filter({ hasText: NOMBRE })
+    await expect(tarjeta).toContainText(/5\s*un\./)
 
     // Se consumen 3 unidades: anular la compra dejaria el stock en negativo y se rechaza todo.
     const conexion = con()
@@ -137,6 +138,6 @@ for (const [vista, width, height] of [["desktop", 1280, 900], ["mobile", 390, 84
     await expect(page.getByRole("dialog")).toHaveCount(0)
     await expect(fila).toContainText("Anulada")
     await page.goto("/admin/stock")
-    await expect(page.getByRole("row").filter({ hasText: NOMBRE })).toContainText(/0\s*unidades/)
+    await expect(tarjeta).toContainText(/0\s*un\./)
   })
 }

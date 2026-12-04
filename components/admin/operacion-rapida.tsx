@@ -26,11 +26,12 @@ function normalizarBusqueda(valor: string) {
   return valor.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("es").trim()
 }
 
-export function SelectorProductosOperacion({ productos, seleccionados, alSeleccionar, venta = false }: {
+export function SelectorProductosOperacion({ productos, seleccionados, alSeleccionar, venta = false, accion }: {
   productos: readonly ProductoSelector[]
   seleccionados: ReadonlyMap<string, number>
   alSeleccionar: (productoId: string) => void
   venta?: boolean
+  accion?: ReactNode
 }) {
   const id = useId()
   const [busqueda, buscar] = useState("")
@@ -64,9 +65,12 @@ export function SelectorProductosOperacion({ productos, seleccionados, alSelecci
         </select>
       </div>}
     </div>
-    <p role="status" className="text-xs text-muted-foreground">{coincidencias.length
-      ? `${inicio + 1}–${Math.min(inicio + TAMANO_PAGINA, coincidencias.length)} de ${coincidencias.length}`
-      : productos.length ? "No hay coincidencias." : "Todavía no hay productos disponibles."}</p>
+    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+      <p role="status" className="text-xs text-muted-foreground">{coincidencias.length
+        ? `${inicio + 1}–${Math.min(inicio + TAMANO_PAGINA, coincidencias.length)} de ${coincidencias.length}`
+        : productos.length ? "No hay coincidencias." : "Todavía no hay productos disponibles."}</p>
+      {accion}
+    </div>
     <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
       {coincidencias.slice(inicio, inicio + TAMANO_PAGINA).map(({ producto: p }) => {
         const cantidad = seleccionados.get(p.productoId)
@@ -129,7 +133,19 @@ export function enfocarErrorOperacion(formulario: HTMLFormElement | null) {
   if (!campo) return
   const detalles = campo.closest("details")
   if (detalles) detalles.open = true
-  campo.focus()
+  enfocarEnCuerpo(campo)
+}
+
+function enfocarEnCuerpo(campo: HTMLElement, alInicio = false) {
+  const cuerpo = campo.closest<HTMLElement>("[data-cuerpo-operacion]")
+  if (cuerpo) {
+    const visible = cuerpo.getBoundingClientRect()
+    const destino = campo.getBoundingClientRect()
+    if (alInicio || destino.top < visible.top || destino.bottom > visible.bottom) {
+      cuerpo.scrollTop += destino.top - visible.top - 8
+    }
+  }
+  campo.focus({ preventScroll: true })
 }
 
 export function DialogoOperacionRapida({ titulo, descripcion, abierto, cambiarApertura, enviando, pendiente, deshabilitado, children }: {
@@ -179,7 +195,7 @@ export function FormularioOperacionRapida({ nombre, formulario, enviar, selector
   return <form ref={formulario} aria-label={nombre} noValidate onSubmit={enviar}
     onKeyDown={e => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault() }}
     className="flex min-h-0 grow flex-col">
-    <div className="min-h-0 grow overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
+    <div data-cuerpo-operacion className="min-h-0 grow overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
       <fieldset disabled={bloqueado} className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:gap-6">
         <legend className="sr-only">Datos de la operación</legend>
         <div className="min-w-0 space-y-4">{selector}</div>
@@ -198,7 +214,7 @@ export function FormularioOperacionRapida({ nombre, formulario, enviar, selector
           <p className="text-xl font-semibold tabular-nums [overflow-wrap:anywhere]">{formatearPrecioPublico(total)}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {unidades > 0 && <Button type="button" variant="outline" className="min-h-11" onClick={() => { seleccion.current?.scrollIntoView({ block: "start" }); seleccion.current?.focus({ preventScroll: true }) }}>
+          {unidades > 0 && <Button type="button" variant="outline" className="min-h-11" onClick={() => { if (seleccion.current) enfocarEnCuerpo(seleccion.current, true) }}>
             <ArrowDown aria-hidden /> Ver selección ({unidades})
           </Button>}
           <PendingButton type="submit" className="min-h-11" pending={enviando} pendingLabel="Guardando…" disabled={disabled}>{confirmar}</PendingButton>

@@ -164,7 +164,8 @@ describe("productos administrativos", () => {
   })
 
   it("el menú conserva edición, imágenes y publicación sin duplicar el enlace de ficha", async () => {
-    render(<ProductosAdmin consulta={consulta} />)
+    render(<ProductosAdmin consulta={{ ...consulta, productos: [{ ...consulta.productos[0], tieneImagen: true }] }} />)
+    expect(screen.getByRole("link", { name: "Vista previa de Collar real" }).getAttribute("href")).toContain("?paso=vista-previa")
     fireEvent.keyDown(screen.getByRole("button", { name: "Acciones de Collar real" }), { key: "Enter", code: "Enter" })
     expect(await screen.findByRole("menuitem", { name: "Gestionar imágenes" })).toBeTruthy()
     expect(screen.queryByRole("menuitem", { name: "Vista previa" })).toBeNull()
