@@ -11,6 +11,12 @@ export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
 export function GET(solicitud: Request): Promise<Response> {
+  const url = new URL(solicitud.url)
+  if (url.pathname === "/api/auth/get-session" || url.pathname === "/api/auth/get-session/") {
+    // El cliente reactivo de Better Auth puede seguir needsRefresh con un POST automáticamente.
+    url.searchParams.set("disableRefresh", "true")
+    return atenderSolicitudAuth(() => obtenerAuth().handler(new Request(url, { headers: solicitud.headers, signal: solicitud.signal })))
+  }
   return atenderSolicitudAuth(() => obtenerAuth().handler(solicitud))
 }
 

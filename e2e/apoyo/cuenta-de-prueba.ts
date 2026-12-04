@@ -91,10 +91,22 @@ export async function vencerEnlacesDeRecuperacion(): Promise<void> {
   })
 }
 
-/** Simula que las sesiones de la cuenta de prueba ya vencieron (maximo de 30 dias cumplido). */
+/** Simula que las sesiones de la cuenta de prueba ya vencieron. */
 export async function vencerSesionesDePrueba(): Promise<void> {
   await conBaseDePruebas(async (conexion) => {
     await conexion.db.execute(sql`UPDATE session SET expires_at = now() - interval '1 minute'`)
+  })
+}
+
+export async function prepararSesionParaRenovacion(id: string): Promise<number> {
+  return conBaseDePruebas(async (conexion) => {
+    const resultado = await conexion.db.execute<{ expires_at: string | Date }>(sql`
+      UPDATE session SET expires_at = now() + interval '28 days', updated_at = now() - interval '2 days'
+      WHERE id = ${id} RETURNING expires_at
+    `)
+    const fila = resultado.rows[0]
+    if (!fila) throw new Error("No se encontró la sesión de prueba.")
+    return new Date(fila.expires_at).getTime()
   })
 }
 

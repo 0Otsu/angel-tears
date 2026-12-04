@@ -13,7 +13,7 @@ type InstanciaAuth = Pick<ReturnType<typeof crearAuth>, "api">
  */
 export function crearVerificadorDeSesion(auth: InstanciaAuth): VerificadorSesion {
   return async (encabezados) => {
-    const sesion = await auth.api.getSession({ headers: encabezados })
+    const sesion = await auth.api.getSession({ headers: encabezados, query: { disableRefresh: true } })
     if (!sesion) return null
     // Solo los tres campos del contrato: el token y el resto de la sesion no salen de aca.
     return { id: sesion.user.id, nombre: sesion.user.name, email: sesion.user.email }

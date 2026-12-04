@@ -28,13 +28,13 @@ describe("verificador de sesion de Better Auth", () => {
     expect(await crearVerificadorDeSesion(auth)(new Headers())).toBeNull()
   })
 
-  it("pasa a Better Auth los encabezados de la solicitud", async () => {
+  it("pasa a Better Auth los encabezados sin renovar en una verificacion de acceso", async () => {
     const { auth, getSession } = authConSesion(null)
     const encabezados = new Headers({ cookie: "sesion=abc" })
 
     await crearVerificadorDeSesion(auth)(encabezados)
 
-    expect(getSession).toHaveBeenCalledWith({ headers: encabezados })
+    expect(getSession).toHaveBeenCalledWith({ headers: encabezados, query: { disableRefresh: true } })
   })
 
   it("propaga las fallas tecnicas en lugar de conceder o negar el acceso por error", async () => {

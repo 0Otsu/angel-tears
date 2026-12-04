@@ -2,6 +2,8 @@
 
 **Estado: ACEPTADO — 19/10/2026.** Herramientas aprobadas expresamente; controles técnicos bajo autorización de arquitectura. No implementadas.
 
+El plazo absoluto de este ADR fue sustituido por [ADR-009](ADR-009-renovacion-sesion-por-actividad.md).
+
 ## Contexto y alternativas
 
 Una sola administradora, email/contraseña, sesión con máximo absoluto de 30 días desde login y recuperación de 1 hora con revocación global. Políticas finales aprobadas por responsable, [producto, sección 9](../DECISIONES_PRODUCTO_MVP.md#9-cierre-final-de-auth-y-cuenta--19102026), pendientes de formalización SRS/RUP. Auth propia, login social y mecanismos alternativos no satisfacen el alcance aprobado. Se compararon sesiones persistidas frente a tokens stateless y correo integrado al dominio frente a adaptador de entrega.

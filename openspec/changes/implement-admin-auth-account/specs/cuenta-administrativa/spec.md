@@ -4,7 +4,7 @@
 
 Permitir a una única administradora acceder, mantener y recuperar su cuenta con protección verificable del área privada, sin registro público ni capacidades comerciales nuevas.
 
-Fuente: I/J y actualizaciones 8/9 de decisiones; máximo absoluto de sesión 30 días y recovery 1 hora aprobados por responsable, pendientes de formalización SRS/RUP. RF-01/02 de referencia humana, sin IDs nuevos. [Trazabilidad](../../../../../docs/TRAZABILIDAD_MVP.md).
+Fuente: I/J y actualizaciones 8/9 de decisiones, con la política de sesión posterior aprobada en [ADR-009](../../../../../docs/adr/ADR-009-renovacion-sesion-por-actividad.md). RF-01/02 de referencia humana, sin IDs nuevos. [Trazabilidad](../../../../../docs/TRAZABILIDAD_MVP.md).
 
 ## ADDED Requirements
 
@@ -39,7 +39,7 @@ El sistema SHALL autenticar con email único y contraseña y verificar identidad
 - **THEN** se muestra error técnico recuperable sin éxito falso, SQL, stacks ni secretos; solo se conservan campos seguros y se limpian contraseñas.
 
 ### Requirement: Persistencia y cierre de sesión
-El sistema SHALL limitar la sesión a un máximo absoluto de 30 días desde el login, sin extenderlo por uso diario, ofrecer cierre manual y exigir nuevo login al vencer o revocarse; no basta navegación visual para cerrar sesión. La implementación comprobará opciones y comportamiento de la versión fijada de Better Auth para cumplir esta política.
+El sistema SHALL aplicar una ventana de sesión de 30 días renovable mediante actividad del usuario transcurridas 24 horas desde el inicio o la última renovación. SHALL ofrecer cierre manual y exigir nuevo login al vencer o revocarse.
 
 #### Scenario: Reapertura y vencimiento
 - **WHEN** se reabre el panel con sesión vigente o con sesión vencida
@@ -49,9 +49,13 @@ El sistema SHALL limitar la sesión a un máximo absoluto de 30 días desde el l
 - **WHEN** la administradora cierra sesión y vuelve a una URL privada
 - **THEN** la sesión ya no autoriza el acceso.
 
-#### Scenario: Uso diario y máximo absoluto
-- **WHEN** se usa el panel cada día y se alcanza el máximo de 30 días desde login
-- **THEN** la sesión deja de autorizar y exige nuevo login; la actividad anterior no extiende el máximo.
+#### Scenario: Actividad en el panel
+- **WHEN** la administradora usa el panel visible al menos 24 horas después del inicio o de la última renovación, con la sesión aún vigente
+- **THEN** Better Auth renueva el vencimiento en PostgreSQL y la cookie del navegador.
+
+#### Scenario: Lecturas pasivas y vencimiento
+- **WHEN** la pestaña permanece sin interacción y solo hay lecturas automáticas
+- **THEN** el vencimiento no se extiende y el servidor exige volver a iniciar sesión al cumplirse la ventana vigente.
 
 #### Scenario: Login ya autenticado
 - **WHEN** se abre login con sesión válida

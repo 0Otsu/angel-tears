@@ -13,8 +13,8 @@ import { reservarIntentoRecuperacion } from "./cuota-recuperacion"
 // `server-only` a proposito: el generador de schema y el script de alta la cargan fuera de
 // Next. Quien la use en la aplicacion debe pasar por `auth.ts`, que si lo importa.
 
-/** Maximo absoluto de una sesion desde el login: 30 dias (decision de producto aprobada). */
-export const DURACION_MAXIMA_SESION_SEGUNDOS = 60 * 60 * 24 * 30
+export const VENTANA_SESION_SEGUNDOS = 30 * 24 * 60 * 60
+const EDAD_RENOVACION_SESION_SEGUNDOS = 24 * 60 * 60
 
 /** Vigencia del enlace de recuperacion: 1 hora (decision de producto aprobada, cierre de Auth). */
 export const VIGENCIA_ENLACE_RECUPERACION_SEGUNDOS = 60 * 60
@@ -121,14 +121,14 @@ export function crearAuth(db: NodePgDatabase, opciones: OpcionesAuth = {}) {
       disableOriginCheck: false,
       disableCSRFCheck: false,
     },
-    // Sesion (decisiones I4 y cierre de Auth 19/10): maximo ABSOLUTO de 30 dias desde el login.
-    // Por defecto Better Auth renueva `expiresAt` cuando se usa la sesion pasado `updateAge`
-    // (ventana deslizante); `disableSessionRefresh` lo impide, de modo que `expiresAt` queda
-    // fijo en login + 30 dias aunque se use todos los dias, y al vencer hay que iniciar sesion
-    // de nuevo. Sin `cookieCache`: cada solicitud consulta la sesion en la base, asi un logout o
-    // un reset la invalidan al instante. La cookie la gestiona la libreria (HttpOnly,
-    // SameSite=Lax, Secure en produccion) y dura lo mismo que la sesion.
-    session: { expiresIn: DURACION_MAXIMA_SESION_SEGUNDOS, disableSessionRefresh: true },
+    // ADR-009: Better Auth renueva la fila y la cookie juntas al recibir el POST de actividad.
+    // Las lecturas GET son pasivas y la revocacion se verifica siempre contra PostgreSQL.
+    session: {
+      expiresIn: VENTANA_SESION_SEGUNDOS,
+      updateAge: EDAD_RENOVACION_SESION_SEGUNDOS,
+      disableSessionRefresh: false,
+      deferSessionRefresh: true,
+    },
     // Limite de intentos persistente (SEGURIDAD.md): una sola instancia en memoria no es una
     // garantia productiva. Se activa en todos los entornos (por defecto Better Auth solo lo
     // hace en produccion) para que desarrollo y pruebas ejerciten el mismo comportamiento.

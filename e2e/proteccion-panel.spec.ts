@@ -4,6 +4,7 @@ import {
   EMAIL_DE_PRUEBA,
   borrarCuentaDePrueba,
   crearCuentaDePrueba,
+  prepararSesionParaRenovacion,
   reiniciarLimiteDeIntentos,
   vencerSesionesDePrueba,
 } from "./apoyo/cuenta-de-prueba"
@@ -78,6 +79,44 @@ test.describe("proteccion del panel de administracion", () => {
 
     await expect(page).toHaveURL(/\/admin$/)
     await expect(navegacionDelPanel(page)).toBeVisible()
+  })
+
+  test("la actividad real renueva la cookie y el vencimiento en la base; las lecturas pasivas no", async ({ page, context }) => {
+    await iniciarSesionPorLaInterfaz(page)
+    const rutaSesion = "/api/auth/get-session"
+    const leerSesion = async () => (await page.request.get(rutaSesion)).json()
+    const { session } = await leerSesion()
+    const vencimientoAnterior = await prepararSesionParaRenovacion(session.id)
+    const cookie = (await context.cookies()).find(c => c.name.endsWith(".session_token"))!
+    await context.addCookies([{ ...cookie, expires: vencimientoAnterior / 1000 }])
+
+    const renovaciones: string[] = []
+    page.on("request", request => {
+      if (request.method() === "POST" && new URL(request.url()).pathname === rutaSesion) renovaciones.push(request.url())
+    })
+    await page.reload()
+    await expect(navegacionDelPanel(page)).toBeVisible()
+    await page.evaluate(() => {
+      document.dispatchEvent(new Event("visibilitychange"))
+      document.body.click()
+    })
+    const pasiva = await leerSesion()
+    expect(pasiva.needsRefresh).toBeUndefined()
+    expect(new Date(pasiva.session.expiresAt).getTime()).toBe(vencimientoAnterior)
+    expect(renovaciones).toHaveLength(0)
+
+    const [respuesta] = await Promise.all([
+      page.waitForResponse(r => r.request().method() === "POST" && new URL(r.url()).pathname === rutaSesion),
+      page.getByRole("button", { name: /^Menú de usuario/ }).click(),
+    ])
+    expect(respuesta.status()).toBe(200)
+    const renovada = await leerSesion()
+    expect(renovada.session.id).toBe(session.id)
+    const vencimientoNuevo = new Date(renovada.session.expiresAt).getTime()
+    expect(vencimientoNuevo).toBeGreaterThan(vencimientoAnterior + 24 * 60 * 60 * 1000)
+    const actualizada = (await context.cookies()).find(c => c.name === cookie.name)!
+    expect(Math.abs(actualizada.expires * 1000 - vencimientoNuevo)).toBeLessThan(5_000)
+    expect(actualizada).toMatchObject({ httpOnly: true, sameSite: "Lax" })
   })
 
   test("con la sesion vencida el acceso directo vuelve a pedir el login", async ({ page }) => {

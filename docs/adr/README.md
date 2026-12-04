@@ -25,5 +25,6 @@ Los ADR no pueden contradecir unilateralmente la SRS validada, los artefactos RU
 | [ADR-006: testing](ADR-006-testing.md) | ACEPTADO 19/10/2026 |
 | [ADR-007: Cloudinary](ADR-007-cloudinary-imagenes.md) | ACEPTADO 19/10/2026, autorización técnica |
 | [ADR-008: fronteras Next.js](ADR-008-nextjs-fronteras.md) | ACEPTADO 19/10/2026, autorización técnica |
+| [ADR-009: renovación de sesión por actividad](ADR-009-renovacion-sesion-por-actividad.md) | ACEPTADO 04/12/2026 |
 
 Monolito/Next/TS/PostgreSQL aceptados el 16/10/2026; UI Foundation y cierre documental integrados. El 19/10 el responsable aprueba expresamente el stack complementario y autoriza elegir decisiones técnicas necesarias del blueprint, incluida Cloudinary. Son decisiones de arquitectura, no instalación ni implementación. Los ADR-001/002 conservan su registro histórico; los complementarios resuelven los pendientes técnicos de aquella etapa, sin modificar SRS/RUP.

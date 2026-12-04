@@ -364,3 +364,7 @@ Ninguna decisión implementa Auth, instala herramientas ni habilita edición de 
 **Fuente:** respuesta humana en la conversación de consolidación del SRS: «cerrar las demás sesiones y conservar la sesión actual»; la respuesta distingue expresamente cambio autenticado y recuperación por email.
 
 **Impacto documental:** consolidar esta regla en el SRS y revisar después las referencias de Cuenta/Auth en CU, actividades, prototipos, trazabilidad y OpenSpec. Esta actualización registra la decisión; no modifica código ni completa por sí misma tareas de implementación.
+
+## 11. Renovación de sesiones por actividad — 04/12/2026
+
+El responsable aprobó la alternativa B con ventana deslizante de 30 días y posibilidad de renovar tras 24 horas por actividad en el panel. Esta decisión sustituye el plazo absoluto de las secciones 9 y 10. El cambio autenticado conserva la sesión actual y revoca las demás. La recuperación revoca todas. [ADR-009](adr/ADR-009-renovacion-sesion-por-actividad.md).

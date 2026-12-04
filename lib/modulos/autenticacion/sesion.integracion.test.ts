@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { sql } from "drizzle-orm"
-import { DURACION_MAXIMA_SESION_SEGUNDOS, crearAuth } from "@/lib/infraestructura/auth-config"
+import { VENTANA_SESION_SEGUNDOS, crearAuth } from "@/lib/infraestructura/auth-config"
 import type { ConexionBd } from "@/lib/infraestructura/conexion-bd"
 import { aprovisionarAdministradora } from "@/lib/modulos/autenticacion/aprovisionar-administradora"
 import {
@@ -12,7 +12,7 @@ import { crearVerificadorDeSesion } from "@/lib/modulos/autenticacion/verificado
 import { crearConexionPruebas } from "@/pruebas/arnes-bd"
 
 // Sesiones reales de Better Auth contra PostgreSQL (tareas 2.4 y 2.5): proteccion en el
-// servidor, vencimiento, politica de 30 dias absolutos y cierre de sesion efectivo.
+// servidor, vencimiento deslizante y cierre de sesion efectivo.
 
 const ORIGEN = "http://localhost:3100"
 const EMAIL = "admin@ejemplo.com"
@@ -59,6 +59,12 @@ describe("sesion de la Administradora", () => {
         body: "{}",
       }),
     )
+  }
+
+  function consultarSesion(sesion: Sesion, method: "GET" | "POST", origin = ORIGEN) {
+    return auth().handler(new Request(`${ORIGEN}/api/auth/get-session`, {
+      method, headers: { origin, cookie: sesion.cookie },
+    }))
   }
 
   async function esRechazada(encabezados: Headers): Promise<boolean> {
@@ -186,7 +192,7 @@ describe("sesion de la Administradora", () => {
     }, 20_000)
   })
 
-  describe("persistencia y vencimiento de 30 dias absolutos (2.5)", () => {
+  describe("persistencia y ventana deslizante de 30 dias", () => {
     it("la cookie y la sesion duran 30 dias desde el login", async () => {
       vi.useFakeTimers({ toFake: ["Date"] })
       const inicio = new Date("2026-11-02T12:00:00.000Z")
@@ -194,32 +200,65 @@ describe("sesion de la Administradora", () => {
 
       const sesion = await iniciarSesion()
 
-      expect(DURACION_MAXIMA_SESION_SEGUNDOS).toBe(30 * 24 * 60 * 60)
-      expect(sesion.setCookie).toMatch(new RegExp(`Max-Age=${DURACION_MAXIMA_SESION_SEGUNDOS}\\b`))
+      expect(VENTANA_SESION_SEGUNDOS).toBe(30 * 24 * 60 * 60)
+      expect(sesion.setCookie).toMatch(new RegExp(`Max-Age=${VENTANA_SESION_SEGUNDOS}\\b`))
       expect(sesion.setCookie).toContain("HttpOnly")
       expect(sesion.setCookie).toMatch(/SameSite=Lax/i)
       expect((await vencimiento()).getTime()).toBe(inicio.getTime() + 30 * DIA_MS)
     })
 
-    it("el uso diario no extiende el maximo: vale 29 dias y al dia 30 exige un nuevo login", async () => {
+    it("renueva desde las 24 horas y el uso diario extiende la misma sesion más allá de 30 dias", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] })
+      const inicio = new Date("2026-11-02T12:00:00.000Z")
+      vi.setSystemTime(inicio)
+      const sesion = await iniciarSesion()
+      vi.setSystemTime(inicio.getTime() + DIA_MS - 1)
+      const demasiadoPronto = await consultarSesion(sesion, "POST")
+      expect(demasiadoPronto.status).toBe(200)
+      expect(demasiadoPronto.headers.getSetCookie()).toEqual([])
+      expect((await vencimiento()).getTime()).toBe(inicio.getTime() + 30 * DIA_MS)
+
+      for (const dia of [1, 2, 30, 31]) {
+        vi.setSystemTime(inicio.getTime() + dia * DIA_MS)
+        const respuesta = await consultarSesion(sesion, "POST")
+        expect(respuesta.status).toBe(200)
+        const cookie = respuesta.headers.getSetCookie().find(c => c.startsWith(sesion.cookie + ";"))
+        expect(cookie).toMatch(/Max-Age=2592000\b/)
+        expect(cookie).toContain("HttpOnly")
+        expect(cookie).toMatch(/SameSite=Lax/i)
+        expect((await vencimiento()).getTime()).toBe(inicio.getTime() + (dia + 30) * DIA_MS)
+      }
+
+      expect((await cerrarSesion(sesion)).status).toBe(200)
+      const revocada = await consultarSesion(sesion, "POST")
+      expect(await revocada.json()).toBeNull()
+      expect(await esRechazada(encabezadosCon(sesion.cookie))).toBe(true)
+    })
+
+    it("las lecturas pasivas no renuevan y una sesion vencida no se recupera con un POST", async () => {
       vi.useFakeTimers({ toFake: ["Date"] })
       const inicio = new Date("2026-11-02T12:00:00.000Z")
       vi.setSystemTime(inicio)
       const sesion = await iniciarSesion()
       const vencimientoOriginal = (await vencimiento()).getTime()
 
-      for (let dia = 1; dia <= 29; dia++) {
+      for (const dia of [1, 2, 29]) {
         vi.setSystemTime(inicio.getTime() + dia * DIA_MS)
-        // Se usa la sesion todos los dias: ni la identidad ni el vencimiento cambian.
+        const lectura = await consultarSesion(sesion, "GET")
+        expect(lectura.status).toBe(200)
+        expect(lectura.headers.getSetCookie()).toEqual([])
         expect(await esRechazada(encabezadosCon(sesion.cookie)), `dia ${dia}`).toBe(false)
         expect((await vencimiento()).getTime(), `vencimiento el dia ${dia}`).toBe(vencimientoOriginal)
       }
+      expect((await consultarSesion(sesion, "POST", "https://ajeno.example")).status).toBe(403)
+      expect((await vencimiento()).getTime()).toBe(vencimientoOriginal)
 
       // Justo antes del limite todavia vale; recien pasado el limite se rechaza.
       vi.setSystemTime(inicio.getTime() + 30 * DIA_MS - 1000)
       expect(await esRechazada(encabezadosCon(sesion.cookie))).toBe(false)
       vi.setSystemTime(inicio.getTime() + 30 * DIA_MS + 1000)
       expect(await esRechazada(encabezadosCon(sesion.cookie))).toBe(true)
+      expect(await (await consultarSesion(sesion, "POST")).json()).toBeNull()
     })
 
     it("al reabrir el navegador con la misma cookie la sesion sigue vigente", async () => {
@@ -231,7 +270,7 @@ describe("sesion de la Administradora", () => {
       }
     })
 
-    it("tras vencer, un login nuevo abre otra sesion con un nuevo maximo de 30 dias", async () => {
+    it("tras vencer, un login nuevo abre otra sesion con una ventana de 30 dias", async () => {
       vi.useFakeTimers({ toFake: ["Date"] })
       const inicio = new Date("2026-11-02T12:00:00.000Z")
       vi.setSystemTime(inicio)

@@ -1,5 +1,7 @@
 # Auditoría de sesiones administrativas
 
+Esta auditoría describe la política anterior a la aprobación de la renovación por actividad. La decisión vigente está en [ADR-009](../adr/ADR-009-renovacion-sesion-por-actividad.md).
+
 La sesión vence **30 días después del inicio de sesión**, incluso si se usó todos los días. Este vencimiento coincide con lo que describe la propietaria. Es una explicación consistente con el código y la evidencia local. Para atribuir episodios concretos haría falta contrastar la hora de inicio de sesión y la de la salida en el dispositivo habitual. La política sigue vigente y cualquier cambio requiere aprobación.
 
 ## Comportamiento actual

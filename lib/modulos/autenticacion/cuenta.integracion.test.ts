@@ -130,7 +130,7 @@ describe("cambio de contrasena autenticado", () => {
     await conexion?.pool.end()
   })
 
-  it("cambia la contrasena, conserva ESTA sesion sin extender su maximo y cierra las demas", async () => {
+  it("cambia la contrasena, conserva ESTA sesion con su vencimiento y cierra las demas", async () => {
     vi.useFakeTimers({ toFake: ["Date"] })
     const inicio = new Date("2026-11-02T12:00:00.000Z")
     vi.setSystemTime(inicio)

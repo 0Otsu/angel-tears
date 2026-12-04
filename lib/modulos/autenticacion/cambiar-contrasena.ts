@@ -2,7 +2,7 @@ import { z } from "zod"
 
 // Cambio de contrasena estando autenticada (tarea 3.5, decision de producto del 21/10/2026,
 // seccion 10): se verifica la contrasena actual, se conserva la sesion desde la que se hace el
-// cambio SIN extender su maximo de 30 dias y se invalidan todas las demas.
+// cambio con su vencimiento vigente y se invalidan todas las demas.
 //
 // Por que son dos pasos y no `changePassword({ revokeOtherSessions: true })`: en Better Auth
 // 1.7.11 esa opcion borra TODAS las sesiones (tambien la actual), crea una nueva y fija una
