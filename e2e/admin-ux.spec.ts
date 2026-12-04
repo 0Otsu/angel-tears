@@ -142,6 +142,7 @@ async function cambiarFechaOperacion(page: Page, dialogo: Locator, etiqueta: str
   await page.keyboard.press("Enter")
   const calendario = page.getByRole("dialog", { name: etiqueta, exact: true })
   await expect(calendario.getByRole("grid", { name: "noviembre de 2026" })).toBeVisible()
+  await expect(calendario.getByText("Noviembre de 2026", { exact: true })).toBeVisible()
   await expect(calendario.locator('th[aria-label="lunes"]')).toBeVisible()
   const hoy = calendario.getByRole("button", { name: /30 de noviembre de 2026, hoy, seleccionado/ })
   await expect(hoy).toBeFocused()
@@ -283,6 +284,8 @@ test("mantiene dos costos, crea un producto oculto con saldo cero y suma la entr
   await expect(dialogo.getByRole("heading", { name: "Aros Lumbre", exact: true })).toHaveCount(1)
   await expect(dialogo.getByText("Stock actual: 0")).toBeVisible()
   await expect(dialogo.getByText("Al registrar: 4")).toBeVisible()
+  const cuerpo = dialogo.locator("[data-cuerpo-operacion]")
+  await cuerpo.evaluate(el => { el.scrollTop = 0 })
   await page.screenshot({ path: info.outputPath("compras-escritorio.png"), animations: "disabled" })
 
   const crear = dialogo.getByRole("button", { name: "Crear producto nuevo", exact: true })
@@ -316,7 +319,10 @@ test("mantiene dos costos, crea un producto oculto con saldo cero y suma la entr
     expect((await c.db.select().from(inventario).where(eq(inventario.productoId, creado.id)))[0].cantidad).toBe(0)
     expect(await c.db.select().from(movimientoStock).where(eq(movimientoStock.productoId, creado.id))).toHaveLength(0)
     await verificarPasosMoviles(page, dialogo, "compra", async paso => {
-      if (paso === "revision") await dialogo.getByLabel("Costo unitario de Dije Mareas, línea 3").fill("2700")
+      if (paso === "revision") {
+        await dialogo.getByLabel("Costo unitario de Dije Mareas, línea 3").fill("2700")
+        await cuerpo.evaluate(el => { el.scrollTop = 0 })
+      }
       await page.screenshot({ path: info.outputPath(`compras-${paso}-390.png`), animations: "disabled" })
     })
     const fecha = await cambiarFechaOperacion(page, dialogo, "Fecha de la compra", "28", async () => {

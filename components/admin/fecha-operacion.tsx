@@ -71,10 +71,12 @@ export function FechaOperacion({ etiqueta, valor, cambiar, error }: {
             labelWeekday: fecha => fechasCalendario.format(fecha, "cccc"),
             labelDayButton: (fecha, estado) => `${fechasCalendario.format(fecha, "PPPP")}${estado.today ? ", hoy" : ""}${estado.selected ? ", seleccionado" : ""}`,
           }}
-          formatters={{ formatCaption: fecha => fechasCalendario.format(fecha, "LLLL 'de' yyyy") }}
+          formatters={{
+            formatCaption: fecha => fechasCalendario.format(fecha, "LLLL 'de' yyyy").replace(/^./u, letra => letra.toLocaleUpperCase("es-AR")),
+          }}
           classNames={{
             month: "relative min-w-0",
-            month_caption: "grid h-10 place-items-center px-10 text-center text-sm font-semibold capitalize",
+            month_caption: "grid h-10 place-items-center px-10 text-center text-sm font-semibold",
             button_previous: `absolute top-0 left-0 ${flecha}`,
             button_next: `absolute top-0 right-0 ${flecha}`,
             chevron: "size-4 fill-current",
