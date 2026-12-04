@@ -87,9 +87,11 @@ describe("registrar venta", () => {
     fireEvent.click(screen.getByRole("button", { name: "Registrar venta" }))
     return screen.getByRole("dialog")
   }
-  const elegir = (indice: number, productoId: string, cantidad: string) => {
-    fireEvent.change(screen.getAllByLabelText(/^Producto \d/)[indice], { target: { value: productoId } })
-    fireEvent.change(screen.getAllByLabelText("Cantidad *")[indice], { target: { value: cantidad } })
+  const campoCantidad = (nombre: string) => screen.getByLabelText(`Cantidad de ${nombre}`)
+  const elegir = (productoId: string, cantidad: string) => {
+    const { nombre } = productos.find(p => p.productoId === productoId)!
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(`^Agregar ${nombre},`) }))
+    fireEvent.change(campoCantidad(nombre), { target: { value: cantidad } })
   }
   const confirmar = () => fireEvent.click(screen.getByRole("button", { name: "Confirmar venta" }))
 
@@ -99,62 +101,64 @@ describe("registrar venta", () => {
     expect((screen.getByRole("button", { name: "Registrar venta" }) as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it("propone la fecha de hoy, una linea y ofrece solo productos con stock", () => {
+  it("propone la fecha de hoy y distingue productos agotados", () => {
     abrir()
 
     expect((screen.getByLabelText("Fecha de la venta *") as HTMLInputElement).value).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-    expect(screen.getAllByLabelText(/^Producto \d/)).toHaveLength(1)
-    const opciones = within(screen.getByLabelText("Producto 1 *")).getAllByRole("option") as HTMLOptionElement[]
-    expect(opciones.find((o) => o.textContent?.includes("Collar"))?.disabled).toBe(true)
-    expect(opciones.find((o) => o.textContent?.includes("Anillo"))?.disabled).toBe(false)
-    expect(screen.getByText("Si lo dejás vacío se registra como Consumidor Final.")).toBeTruthy()
+    expect((screen.getByRole("button", { name: "Collar, sin stock" }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole("button", { name: /^Agregar Anillo/ }) as HTMLButtonElement).disabled).toBe(false)
+    expect(screen.getByLabelText("Comprador (opcional)").getAttribute("placeholder")).toBe("Consumidor Final")
   })
 
   it("agrega y quita lineas, y estima subtotales y total exactos", () => {
     abrir()
-    elegir(0, "p1", "2")
-    fireEvent.click(screen.getByRole("button", { name: "Agregar producto" }))
-    elegir(1, "p2", "3")
+    elegir("p1", "2")
+    elegir("p2", "3")
 
-    expect(screen.getByLabelText("Subtotal del producto 1").textContent).toBe("$20,20")
-    expect(screen.getByLabelText("Subtotal del producto 2").textContent).toBe("$0,30")
-    expect(within(screen.getByText("Total estimado").parentElement!).getByText("$20,50")).toBeTruthy()
-
-    fireEvent.click(screen.getByRole("button", { name: "Quitar el producto 2" }))
-    expect(screen.getAllByLabelText(/^Producto \d/)).toHaveLength(1)
-    expect((screen.getByRole("button", { name: "Quitar el producto 1" }) as HTMLButtonElement).disabled).toBe(true)
+    const resumen = within(screen.getByRole("region", { name: "Resumen de productos" }))
+    expect(resumen.getByText("$20,20")).toBeTruthy()
+    expect(resumen.getByText("$0,30")).toBeTruthy()
+    expect(screen.getByRole("status", { name: "Total a cobrar (estimado)" }).textContent).toContain("$20,50")
+    fireEvent.click(screen.getByRole("button", { name: "Quitar Pulsera" }))
+    expect(screen.queryByLabelText("Cantidad de Pulsera")).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Quitar Anillo" }))
+    expect((screen.getByRole("button", { name: "Confirmar venta" }) as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it("envia el contenido del formulario y, si se guarda, cierra, avisa y refresca", async () => {
+  it("envía el contenido y permite iniciar otra venta con una clave nueva", async () => {
     registrar.mockResolvedValue({ estado: "ok", repetido: false, venta: ventaDetalle() })
     abrir()
     fireEvent.change(screen.getByLabelText("Comprador (opcional)"), { target: { value: "Ana" } })
-    elegir(0, "p1", "2")
+    elegir("p1", "2")
     confirmar()
 
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    await screen.findByRole("heading", { name: "Venta registrada" })
     expect(registrar).toHaveBeenCalledTimes(1)
     expect(registrar.mock.calls[0][0]).toMatchObject({
       comprador: "Ana", lineas: [{ productoId: "p1", cantidad: "2" }],
     })
     expect(registrar.mock.calls[0][0].claveSolicitud).toMatch(/^[0-9a-f-]{36}$/)
-    expect(screen.getByRole("status", { name: "" }).textContent).toContain("Venta registrada por $20,20")
-    expect(refresh).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole("button", { name: "Nueva venta" }))
+    expect((screen.getByLabelText("Comprador (opcional)") as HTMLInputElement).value).toBe("")
+    expect(screen.queryByLabelText("Cantidad de Anillo")).toBeNull()
+    elegir("p1", "1")
+    confirmar()
+    await screen.findByRole("heading", { name: "Venta registrada" })
+    expect(registrar.mock.calls[1][0].claveSolicitud).not.toBe(registrar.mock.calls[0][0].claveSolicitud)
   })
 
   it("con stock insuficiente informa el disponible, conserva lo ingresado y usa otra clave al reenviar", async () => {
     registrar.mockResolvedValue({ estado: "stock_insuficiente", productoId: "p2", disponible: 2, requerido: 9 })
     abrir()
-    elegir(0, "p2", "9")
+    elegir("p2", "9")
     confirmar()
 
     const alerta = await screen.findByText(/No alcanza el stock de Pulsera: hay 2 y la venta pide 9/)
     expect(alerta.closest("[role='alert']")).toBeTruthy()
-    expect((screen.getByLabelText("Cantidad *") as HTMLInputElement).value).toBe("9")
-    expect((screen.getByLabelText("Producto 1 *") as HTMLSelectElement).value).toBe("p2")
+    expect((campoCantidad("Pulsera") as HTMLInputElement).value).toBe("9")
     expect(refresh).not.toHaveBeenCalled()
 
-    fireEvent.change(screen.getByLabelText("Cantidad *"), { target: { value: "2" } })
+    fireEvent.change(campoCantidad("Pulsera"), { target: { value: "2" } })
     confirmar()
     await waitFor(() => expect(registrar).toHaveBeenCalledTimes(2))
     expect(registrar.mock.calls[1][0].claveSolicitud).not.toBe(registrar.mock.calls[0][0].claveSolicitud)
@@ -163,36 +167,38 @@ describe("registrar venta", () => {
   it("ante un fallo tecnico conserva los datos y reintenta con la misma clave", async () => {
     registrar.mockResolvedValue({ estado: "error_tecnico" })
     abrir()
-    elegir(0, "p1", "1")
+    elegir("p1", "1")
     confirmar()
-    await screen.findByText(/No pudimos registrar la venta/)
+    await screen.findByText(/No pudimos confirmar el resultado/)
 
-    confirmar()
+    fireEvent.click(screen.getByRole("button", { name: "Volver al historial" }))
+    fireEvent.click(screen.getByRole("button", { name: "Registrar venta" }))
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar venta" }))
     await waitFor(() => expect(registrar).toHaveBeenCalledTimes(2))
     expect(registrar.mock.calls[1][0].claveSolicitud).toBe(registrar.mock.calls[0][0].claveSolicitud)
-    expect((screen.getByLabelText("Cantidad *") as HTMLInputElement).value).toBe("1")
+    expect(registrar.mock.calls[1][0]).toEqual(registrar.mock.calls[0][0])
+    expect((campoCantidad("Anillo") as HTMLInputElement).value).toBe("1")
   })
 
   it("marca los campos invalidos de cada linea, los describe y lleva el foco al primero", async () => {
     registrar.mockResolvedValue({
       estado: "datos_invalidos",
-      errores: { porLinea: [{ linea: 0, productoId: "Elegí un producto.", cantidad: "Ingresá una cantidad entera mayor a cero." }] },
+      errores: { porLinea: [{ linea: 0, cantidad: "Ingresá una cantidad entera mayor a cero." }] },
     })
     abrir()
+    elegir("p1", "0")
     confirmar()
 
-    const producto = await screen.findByLabelText("Producto 1 *")
-    await waitFor(() => expect(document.activeElement).toBe(producto))
-    expect(producto.getAttribute("aria-invalid")).toBe("true")
-    expect(producto.getAttribute("aria-describedby")).toBeTruthy()
-    expect(document.getElementById(producto.getAttribute("aria-describedby")!)?.textContent).toBe("Elegí un producto.")
-    expect(screen.getByLabelText("Cantidad *").getAttribute("aria-invalid")).toBe("true")
+    const cantidad = campoCantidad("Anillo")
+    await waitFor(() => expect(document.activeElement).toBe(cantidad))
+    expect(cantidad.getAttribute("aria-invalid")).toBe("true")
+    expect(document.getElementById(cantidad.getAttribute("aria-describedby")!)?.textContent).toBe("Ingresá una cantidad entera mayor a cero.")
   })
 
   it("sin sesion lo dice y ofrece iniciar sesion", async () => {
     registrar.mockResolvedValue({ estado: "sesion_requerida" })
     abrir()
-    elegir(0, "p1", "1")
+    elegir("p1", "1")
     confirmar()
 
     await screen.findByText("Tu sesión venció. Volvé a iniciar sesión.")

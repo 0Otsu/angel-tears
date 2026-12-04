@@ -98,6 +98,7 @@ for (const [vista, width, height] of [["desktop", 1280, 900], ["mobile", 390, 84
 
     await page.goto("/admin/ventas")
     await expect(page.getByText("Datos de demostración")).toHaveCount(0)
+    await page.getByLabel("Período").selectOption("todo")
     await expect(page.getByText("Todavía no registraste ventas")).toBeVisible()
 
     // Stock insuficiente: informa el disponible, no guarda nada y conserva el formulario.
@@ -105,17 +106,24 @@ for (const [vista, width, height] of [["desktop", 1280, 900], ["mobile", 390, 84
     await page.getByRole("button", { name: "Registrar venta" }).click()
     const dialogo = page.getByRole("dialog")
     expect(await violacionesAxe(page, "[role='dialog']")).toEqual([])
-    await dialogo.getByLabel("Producto 1 *").selectOption(ID)
-    await dialogo.getByLabel("Cantidad *").fill("9")
+    await dialogo.getByRole("button", { name: new RegExp(`^Agregar ${NOMBRE}`) }).click()
+    const cantidad = dialogo.getByLabel(`Cantidad de ${NOMBRE}`, { exact: true })
+    await cantidad.fill("9")
     await dialogo.getByRole("button", { name: "Confirmar venta" }).click()
     await expect(dialogo.getByRole("alert")).toContainText(`No alcanza el stock de ${NOMBRE}: hay 4 y la venta pide 9`)
-    await expect(dialogo.getByLabel("Cantidad *")).toHaveValue("9")
+    await expect(cantidad).toHaveValue("9")
     expect(await saldoDelProducto()).toBe(4)
 
     // Se ajusta la cantidad y se confirma: queda en el listado y descuenta el stock.
-    await dialogo.getByLabel("Cantidad *").fill("3")
+    await cantidad.fill("3")
+    await dialogo.getByText("Datos de la venta", { exact: true }).click()
     await dialogo.getByLabel("Comprador (opcional)").fill("Ana Pérez")
     await dialogo.getByRole("button", { name: "Confirmar venta" }).click()
+    await expect(dialogo.getByRole("heading", { name: "Venta registrada" })).toBeVisible()
+    await dialogo.getByRole("button", { name: "Nueva venta" }).click()
+    await expect(dialogo.getByRole("button", { name: "Confirmar venta" })).toBeDisabled()
+    await expect(dialogo.getByRole("button", { name: new RegExp(`^Agregar ${NOMBRE}, 1 en stock`) })).toBeVisible()
+    await dialogo.getByRole("button", { name: "Cerrar" }).click()
     await expect(page.getByRole("dialog")).toHaveCount(0)
     await expect(page.getByRole("status").filter({ hasText: "Venta registrada por $30" })).toBeVisible()
     const fila = page.getByRole("table", { name: "Ventas" }).getByRole("row").filter({ hasText: "Ana Pérez" })

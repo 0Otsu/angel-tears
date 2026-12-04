@@ -57,11 +57,13 @@ export function consultaProductosInternos(bd: Pick<Bd, "select">, ids: readonly 
     moneda: sql<"ARS">`'ARS'`,
     publicado: producto.publicado,
     imagenValida: sql<boolean>`${producto.imagenAssetId} IS NOT NULL`,
+    imagenUrl: producto.imagenUrlSegura,
   }).from(producto).innerJoin(categoria, eq(producto.categoriaCodigo, categoria.codigo))
     .where(inArray(producto.id, [...ids])).orderBy(producto.id)
 }
 
 export async function leerProductosInternos(bd: Pick<Bd, "select">, ids: readonly string[]): Promise<readonly ProductoInterno[]> {
   if (ids.length === 0) return []
-  return consultaProductosInternos(bd, ids)
+  const filas = await consultaProductosInternos(bd, ids)
+  return filas.map(({ imagenUrl, ...fila }) => ({ ...fila, ...(imagenUrl ? { imagenUrl } : {}) }))
 }

@@ -7,6 +7,7 @@ export type ProductoParaVender = {
   productoId: string
   nombre: string
   categoriaNombre: string
+  imagenUrl?: string
   /** Precio vigente: es el que se congela en la linea; la interfaz no lo edita. */
   precio: string
   saldo: number

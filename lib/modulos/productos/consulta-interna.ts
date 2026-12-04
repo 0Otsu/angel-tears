@@ -24,6 +24,7 @@ export function crearConsultarProductosInternos(
       moneda: fila.moneda,
       publicado: fila.publicado,
       imagenValida: fila.imagenValida,
+      ...(fila.imagenUrl ? { imagenUrl: fila.imagenUrl } : {}),
     }))
   }
 }

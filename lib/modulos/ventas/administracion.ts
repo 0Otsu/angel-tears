@@ -132,6 +132,7 @@ export function crearAdministracionVentas(dependencias: DependenciasAdministraci
         nombre: p.nombre,
         categoriaNombre: porId.get(p.id)?.categoriaNombre ?? p.categoriaNombre,
         precio: p.precio,
+        ...(p.imagenUrl ? { imagenUrl: p.imagenUrl } : {}),
         saldo: porId.get(p.id)?.saldo ?? 0,
       }))
       .sort((a, b) => a.nombre.localeCompare(b.nombre, "es") || a.productoId.localeCompare(b.productoId))

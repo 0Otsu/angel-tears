@@ -12,6 +12,7 @@ export type ProductoInterno = {
   readonly moneda: "ARS"
   readonly publicado: boolean
   readonly imagenValida: boolean
+  readonly imagenUrl?: string
 }
 
 /**
