@@ -7,6 +7,7 @@ export type ProductoParaComprar = {
   productoId: string
   nombre: string
   categoriaNombre: string
+  imagenUrl?: string
   /** Stock actual, solo como contexto: el costo de la compra no sale del precio de venta. */
   saldo: number
 }

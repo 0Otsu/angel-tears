@@ -14,16 +14,18 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { AvisoProductoGuardado } from "./aviso-producto-guardado"
 import { DialogoDetalleCompra } from "./dialogo-detalle-compra"
 import { DialogoRegistroCompra } from "./dialogo-registro-compra"
+import type { CategoriaProducto } from "@/lib/modulos/productos/categorias"
 import { EncabezadoAdmin, EtiquetaEstado, PanelAdmin } from "./piezas-admin"
 
 export type FiltrosCompras = FiltrosOperaciones
 
-export function ComprasAdmin({ compras, hayMas, paginacion, productos, proveedores, filtros, erroresFiltro = {}, errorCarga = false }: {
+export function ComprasAdmin({ compras, hayMas, paginacion, productos, proveedores, categorias, filtros, erroresFiltro = {}, errorCarga = false }: {
   compras: ResumenCompra[]
   paginacion?: Paginacion
   hayMas: boolean
   productos: ProductoParaComprar[]
   proveedores: ProveedorParaComprar[]
+  categorias?: CategoriaProducto[]
   filtros: FiltrosCompras
   erroresFiltro?: ErroresOperaciones
   errorCarga?: boolean
@@ -34,7 +36,7 @@ export function ComprasAdmin({ compras, hayMas, paginacion, productos, proveedor
   const hayErrores = Object.keys(erroresFiltro).length > 0
 
   return <>
-    <EncabezadoAdmin titulo="Compras" simple>{!errorCarga && <DialogoRegistroCompra productos={productos} proveedores={proveedores} alGuardar={avisar} />}</EncabezadoAdmin>
+    <EncabezadoAdmin titulo="Compras" simple>{!errorCarga && <DialogoRegistroCompra productos={productos} proveedores={proveedores} categorias={categorias} alGuardar={avisar} />}</EncabezadoAdmin>
     {aviso && <AvisoProductoGuardado key={aviso.numero} texto={aviso.texto} />}
     {errorCarga ? <PanelAdmin className="space-y-3 p-5"><p role="alert">No pudimos consultar las compras.</p><Link href="/admin/compras" className="underline">Reintentar consulta</Link></PanelAdmin> : <>
       <FiltrosOperacionesAdmin ruta="/admin/compras" filtros={filtros} errores={erroresFiltro} femenino />

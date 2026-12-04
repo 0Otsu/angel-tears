@@ -58,7 +58,7 @@ export type DependenciasAdministracionCompras = {
   db: NodePgDatabase
   exigir: ExigirAdministradora
   contrato: ContratoInventario
-  consultarProductos: (encabezados: Headers, ids: readonly string[]) => Promise<readonly { id: string; nombre: string; categoriaNombre: string }[]>
+  consultarProductos: (encabezados: Headers, ids: readonly string[]) => Promise<readonly { id: string; nombre: string; categoriaNombre: string; imagenUrl?: string }[]>
   /** Saldo actual por producto, con la autorizacion de Inventario. */
   consultarSaldos: (encabezados: Headers) => Promise<readonly { productoId: string; saldo: number }[]>
 }
@@ -132,7 +132,10 @@ export function crearAdministracionCompras(dependencias: DependenciasAdministrac
     const productos = await consultarProductos(encabezados, saldos.map((s) => s.productoId))
     const porId = new Map(saldos.map((s) => [s.productoId, s.saldo]))
     return productos
-      .map((p) => ({ productoId: p.id, nombre: p.nombre, categoriaNombre: p.categoriaNombre, saldo: porId.get(p.id) ?? 0 }))
+      .map((p) => ({
+        productoId: p.id, nombre: p.nombre, categoriaNombre: p.categoriaNombre, saldo: porId.get(p.id) ?? 0,
+        ...(p.imagenUrl ? { imagenUrl: p.imagenUrl } : {}),
+      }))
       .sort((a, b) => a.nombre.localeCompare(b.nombre, "es") || a.productoId.localeCompare(b.productoId))
   }
 

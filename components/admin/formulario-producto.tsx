@@ -63,7 +63,7 @@ function mensaje(resultado: EstadoFormularioProducto) {
   }
 }
 
-export function FormularioProducto({ producto, categorias, cancelar, versionPropia, alGuardar, alCambiarOcupado, alCambiarBorrador, accionCancelar }: {
+export function FormularioProducto({ producto, categorias, cancelar, versionPropia, alGuardar, alCambiarOcupado, alCambiarBorrador, accionCancelar, altaDesdeCompra = false }: {
   producto?: ProductoAdministrativo
   categorias: ConsultaAdministrativa["categorias"]
   cancelar: () => void
@@ -72,6 +72,7 @@ export function FormularioProducto({ producto, categorias, cancelar, versionProp
   alCambiarOcupado?: (ocupado: boolean) => void
   alCambiarBorrador?: (pendiente: boolean) => void
   accionCancelar?: ReactNode
+  altaDesdeCompra?: boolean
 }) {
   const [valores, setValores] = useState(() => valoresIniciales(producto))
   const [categoriasNuevas, setCategoriasNuevas] = useState<CategoriaProducto[]>([])
@@ -91,6 +92,9 @@ export function FormularioProducto({ producto, categorias, cancelar, versionProp
   const pendiente = guardando || navegando
   useEffect(() => { alCambiarOcupado?.(pendiente) }, [pendiente, alCambiarOcupado])
   const formularioRef = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    if (altaDesdeCompra) formularioRef.current?.querySelector<HTMLElement>("[name=nombre]")?.focus()
+  }, [altaDesdeCompra])
   const router = useRouter()
   const errores = resultado.estado === "datos_invalidos" ? resultado.errores : {}
 
@@ -108,6 +112,7 @@ export function FormularioProducto({ producto, categorias, cancelar, versionProp
     const datos = new FormData(formulario)
     const valoresEnviados = { ...valores, precio: precioParaEnviar(valores.precio) }
     datos.set("precio", valoresEnviados.precio)
+    if (altaDesdeCompra) datos.set("stockInicial", "0")
     enviando.current = true; ocupar(true)
     try {
       let respuesta: EstadoFormularioProducto
@@ -177,7 +182,7 @@ export function FormularioProducto({ producto, categorias, cancelar, versionProp
             </select>
             {errores.categoriaCodigo && <p id="error-categoriaCodigo" className="text-sm text-destructive">{errores.categoriaCodigo}</p>}
           </div>
-          {!producto && <div className="min-w-0 space-y-2">
+          {!producto && !altaDesdeCompra && <div className="min-w-0 space-y-2">
             <Label htmlFor="producto-stock-inicial" className="md:flex md:min-h-11 md:items-center">Stock inicial</Label>
             <Input id="producto-stock-inicial" name="stockInicial" inputMode="numeric" value={stockInicial}
               onChange={(e) => setStockInicial(e.target.value)} className="min-h-11 bg-background"
@@ -188,7 +193,9 @@ export function FormularioProducto({ producto, categorias, cancelar, versionProp
           </div>}
         </div>
       </fieldset>
-      <div className="border-t border-border/60 pt-4">
+      {altaDesdeCompra
+        ? <p className="text-sm text-muted-foreground">El producto se guarda como oculto. El stock se sumará al confirmar la compra.</p>
+        : <div className="border-t border-border/60 pt-4">
         <fieldset disabled={pendiente} className="min-w-0 space-y-4">
           <legend className="mb-3 text-sm font-medium">Detalles adicionales (opcional)</legend>
           <div className="grid min-w-0 gap-4 md:grid-cols-2">
@@ -201,7 +208,7 @@ export function FormularioProducto({ producto, categorias, cancelar, versionProp
             {campo("color")}
           </div>
         </fieldset>
-      </div>
+      </div>}
       {resultado.estado === "ok" && <AvisoProductoGuardado key={versionEsperada} texto={producto ? "Cambios guardados." : "Producto creado."} />}
       {mensaje(resultado) && <div role="alert" className="space-y-2 text-sm text-destructive">
         <p>{mensaje(resultado)}</p>
@@ -211,7 +218,7 @@ export function FormularioProducto({ producto, categorias, cancelar, versionProp
       </div>}
       <div className="flex flex-wrap gap-3 md:justify-end">
         {accionCancelar ?? <Button type="button" variant="outline" className="border-destructive/35 text-destructive hover:bg-destructive/5" disabled={pendiente} onClick={cancelar}>Cancelar</Button>}
-        <PendingButton className="min-h-11" pending={pendiente} pendingLabel="Guardando…" type="submit" disabled={pendiente || opcionesCategorias.length === 0}>{producto ? "Guardar cambios" : "Guardar y continuar"}</PendingButton>
+        <PendingButton className="min-h-11" pending={pendiente} pendingLabel="Guardando…" type="submit" disabled={pendiente || opcionesCategorias.length === 0}>{producto ? "Guardar cambios" : altaDesdeCompra ? "Crear y volver a la compra" : "Guardar y continuar"}</PendingButton>
       </div>
     </form>
   </PanelAdmin>

@@ -26,6 +26,7 @@ export function crearAdministracionProductos(dependencias: {
   registrarStockInicial: RegistrarStockInicial
 }) {
   const { db, exigir, crearSaldoCero, registrarStockInicial } = dependencias
+  const leerCategorias = () => db.select().from(categoria).orderBy(asc(categoria.nombre))
 
   async function consultar(encabezados: Headers, productoId?: string): Promise<ConsultaAdministrativa> {
     await exigir(encabezados)
@@ -34,7 +35,7 @@ export function crearAdministracionProductos(dependencias: {
         .innerJoin(categoria, eq(producto.categoriaCodigo, categoria.codigo))
         .where(productoId ? and(eq(producto.id, productoId), eq(producto.archivado, false)) : undefined)
         .orderBy(asc(producto.nombre), asc(producto.id)),
-      db.select().from(categoria).orderBy(asc(categoria.nombre)),
+      leerCategorias(),
     ])
     return { productos: productos.map(({ imagenUrl, imagenAncho, imagenAlto, imagenFormato, ...datos }) => ({
       ...datos,
@@ -94,6 +95,10 @@ export function crearAdministracionProductos(dependencias: {
 
   return {
     consultar,
+    consultarCategorias: async (encabezados: Headers) => {
+      await exigir(encabezados)
+      return leerCategorias()
+    },
     crear: (encabezados: Headers, entrada: unknown) => guardar(encabezados, entrada),
     editar: (encabezados: Headers, referencia: unknown, entrada: unknown) => guardar(encabezados, entrada, referencia ?? null),
   }

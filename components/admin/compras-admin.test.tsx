@@ -75,10 +75,12 @@ describe("listado", () => {
 describe("registrar compra", () => {
   const abrir = () => { mostrar(); fireEvent.click(screen.getByRole("button", { name: "Registrar compra" })) }
   const enviar = () => fireEvent.submit(screen.getByRole("form", { name: "Registrar compra" }))
+  const costo = () => screen.getByLabelText("Costo unitario de Anillo, línea 1")
+  const cantidad = () => screen.getByLabelText("Cantidad de Anillo, línea 1") as HTMLInputElement
   function completar() {
-    fireEvent.change(screen.getByLabelText("Producto 1 *"), { target: { value: productos[0].productoId } })
-    fireEvent.change(screen.getByLabelText("Cantidad *"), { target: { value: "5" } })
-    fireEvent.change(screen.getByLabelText("Costo unitario *"), { target: { value: "100,50" } })
+    fireEvent.click(screen.getByRole("button", { name: /^Agregar Anillo/ }))
+    fireEvent.change(cantidad(), { target: { value: "5" } })
+    fireEvent.change(costo(), { target: { value: "100,50" } })
   }
 
   it("estima el total con coma decimal y envia clave, fecha, proveedor, nota y lineas con costo normalizado", async () => {
@@ -88,7 +90,7 @@ describe("registrar compra", () => {
     fireEvent.change(screen.getByLabelText("Nota (opcional)"), { target: { value: "Pedido" } })
     expect(screen.getByLabelText("Subtotal del producto 1").textContent).toContain("502,50")
     enviar()
-    await waitFor(() => expect(refresh).toHaveBeenCalled())
+    await screen.findByRole("heading", { name: "Compra registrada" })
     expect(registrar).toHaveBeenCalledWith({
       claveSolicitud: expect.stringMatching(/^[0-9a-f-]{36}$/),
       fechaOperacion: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
@@ -99,13 +101,25 @@ describe("registrar compra", () => {
     expect(screen.getByText(/Compra registrada por/)).toBeTruthy()
   })
 
-  it("permite agregar y quitar lineas, y no deja quitar la ultima", () => {
+  it("permite separar costos para un producto y quitar cualquiera de sus líneas", async () => {
+    registrar.mockResolvedValue({ estado: "ok", repetido: false, compra: detalleDe(compras[0]) })
     abrir()
-    expect((screen.getByRole("button", { name: "Quitar el producto 1" }) as HTMLButtonElement).disabled).toBe(true)
-    fireEvent.click(screen.getByRole("button", { name: "Agregar producto" }))
-    expect(screen.getByLabelText("Producto 2 *")).toBeTruthy()
-    fireEvent.click(screen.getByRole("button", { name: "Quitar el producto 2" }))
-    expect(screen.queryByLabelText("Producto 2 *")).toBeNull()
+    completar()
+    const separar = () => fireEvent.click(screen.getByRole("button", { name: "Agregar otra línea de Anillo con otro costo" }))
+    separar()
+    fireEvent.click(screen.getByRole("button", { name: "Quitar Anillo, línea 2" }))
+    expect(screen.queryByLabelText("Costo unitario de Anillo, línea 2")).toBeNull()
+    separar()
+    fireEvent.change(screen.getByLabelText("Costo unitario de Anillo, línea 2"), { target: { value: "80" } })
+    expect(screen.getByRole("status", { name: "Total estimado" }).textContent).toContain("$582,50")
+    enviar()
+    await screen.findByRole("heading", { name: "Compra registrada" })
+    expect(registrar.mock.calls[0][0].lineas).toEqual([
+      { productoId: productos[0].productoId, cantidad: "5", costoUnitario: "100.50" },
+      { productoId: productos[0].productoId, cantidad: "1", costoUnitario: "80" },
+    ])
+    fireEvent.click(screen.getByRole("button", { name: "Nueva compra" }))
+    expect(screen.queryByLabelText("Costo unitario de Anillo, línea 1")).toBeNull()
   })
 
   it("ofrece solo los proveedores recibidos y permite no elegir ninguno", () => {
@@ -117,11 +131,11 @@ describe("registrar compra", () => {
   it("muestra errores por campo y por linea, enfoca el primero y conserva lo escrito", async () => {
     registrar.mockResolvedValue({ estado: "datos_invalidos", errores: { porLinea: [{ linea: 0, costoUnitario: "Ingresá un costo válido, con hasta dos decimales." }] } })
     abrir(); completar()
-    fireEvent.change(screen.getByLabelText("Costo unitario *"), { target: { value: "10,505" } })
+    fireEvent.change(costo(), { target: { value: "10,505" } })
     enviar()
     await screen.findByText("Ingresá un costo válido, con hasta dos decimales.")
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Costo unitario *")))
-    expect((screen.getByLabelText("Cantidad *") as HTMLInputElement).value).toBe("5")
+    await waitFor(() => expect(document.activeElement).toBe(costo()))
+    expect(cantidad().value).toBe("5")
     expect(refresh).not.toHaveBeenCalled()
   })
 
@@ -129,7 +143,7 @@ describe("registrar compra", () => {
     registrar.mockResolvedValueOnce({ estado: "error_tecnico" }).mockResolvedValueOnce({ estado: "ok", repetido: true, compra: detalleDe(compras[0]) })
     abrir(); completar()
     enviar()
-    await screen.findByText(/Conservamos tus datos/)
+    await screen.findByText(/No pudimos confirmar el resultado/)
     enviar()
     await waitFor(() => expect(refresh).toHaveBeenCalled())
     expect(registrar.mock.calls[1][0].claveSolicitud).toBe(registrar.mock.calls[0][0].claveSolicitud)
@@ -142,7 +156,7 @@ describe("registrar compra", () => {
     enviar()
     expect((await screen.findByRole("alert")).textContent).toContain("proveedor está inactivo")
     enviar()
-    await waitFor(() => expect(refresh).toHaveBeenCalled())
+    await screen.findByRole("heading", { name: "Compra registrada" })
     expect(registrar.mock.calls[1][0].claveSolicitud).not.toBe(registrar.mock.calls[0][0].claveSolicitud)
   })
 
