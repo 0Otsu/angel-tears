@@ -15,7 +15,6 @@ export function DialogoRegistroVenta({ productos, alGuardar }: { productos: Prod
   const router = useRouter()
   const [abierto, abrir] = useState(false)
   const [fecha, setFecha] = useState("")
-  const [comprador, setComprador] = useState("")
   const [lineas, setLineas] = useState<LineaFormularioVenta[]>([])
   const [resultado, setResultado] = useState<ResultadoRegistroAdmin | null>(null)
   const [totalEnviado, guardarTotalEnviado] = useState("")
@@ -27,7 +26,6 @@ export function DialogoRegistroVenta({ productos, alGuardar }: { productos: Prod
   const productosPorId = new Map(productos.map(p => [p.productoId, p]))
   const seleccionados = new Map(lineas.map(l => [l.productoId, cantidadParaVista(l.cantidad)]))
   const estimacion = estimarVenta(lineas, productos)
-  const unidades = [...seleccionados.values()].reduce((total, cantidad) => total + cantidad, 0)
   const errores = resultado?.estado === "datos_invalidos" ? resultado.errores : {}
 
   useEffect(() => { if (!enviando && resultado) enfocarErrorOperacion(formulario.current) }, [resultado, enviando])
@@ -35,7 +33,6 @@ export function DialogoRegistroVenta({ productos, alGuardar }: { productos: Prod
   function reiniciar() {
     solicitud.current = crypto.randomUUID()
     setFecha(hoyEnFormatoIso())
-    setComprador("")
     setLineas([])
     setResultado(null)
   }
@@ -69,7 +66,7 @@ export function DialogoRegistroVenta({ productos, alGuardar }: { productos: Prod
     ocupar(true)
     if (!pendiente) guardarTotalEnviado(estimacion.total)
     try {
-      const respuesta = await registrarVentaAccion({ fechaOperacion: fecha, comprador, lineas, claveSolicitud: solicitud.current })
+      const respuesta = await registrarVentaAccion({ fechaOperacion: fecha, comprador: "", lineas, claveSolicitud: solicitud.current })
       setResultado(respuesta)
       if (respuesta.estado === "ok") {
         if (respuesta.repetido) router.refresh()
@@ -103,12 +100,14 @@ export function DialogoRegistroVenta({ productos, alGuardar }: { productos: Prod
   return <DialogoOperacionRapida titulo="Registrar venta" descripcion="Seleccioná los productos y revisá el importe antes de registrar."
     abierto={abierto} cambiarApertura={cambiarApertura} enviando={enviando} pendiente={pendiente} deshabilitado={productos.length === 0 && !pendiente}>
     {confirmado ? <ConfirmacionOperacion titulo="Venta registrada" importe={confirmado.venta.total}
+      unidades={confirmado.venta.lineas.reduce((total, linea) => total + linea.cantidad, 0)}
       detalle={confirmado.venta.total !== totalEnviado
-        ? `El total registrado difiere de los ${formatearPrecioPublico(totalEnviado)} que mostraba la venta. Revisá el importe cobrado. El stock se actualizó.`
+        ? `El total registrado difiere de los ${formatearPrecioPublico(totalEnviado)} estimados. El stock se actualizó.`
         : confirmado.repetido ? "La venta ya estaba registrada. No se descontó stock otra vez." : "El stock se actualizó."}
       nueva="Nueva venta" alReiniciar={reiniciar} alCerrar={() => cambiarApertura(false)} />
-      : <FormularioOperacionRapida nombre="Registrar venta" formulario={formulario} enviar={enviar} unidades={unidades} total={estimacion.total}
-        etiquetaTotal="Total a cobrar (estimado)" confirmar={pendiente ? "Reintentar venta" : "Confirmar venta"}
+      : <FormularioOperacionRapida nombre="Registrar venta" tituloRevision="Revisá la venta" formulario={formulario} enviar={enviar}
+        productosSeleccionados={seleccionados.size} total={estimacion.total} totalEnSeleccion
+        etiquetaTotal="Total estimado" confirmar={pendiente ? "Reintentar venta" : "Registrar venta"}
         enviando={enviando} bloqueado={enviando || pendiente} disabled={lineas.length === 0 || resultado?.estado === "conflicto_solicitud"}
         selector={<SelectorProductosOperacion productos={productos} seleccionados={seleccionados} alSeleccionar={agregar} venta />}
         resumen={lineas.length ? <ul className="space-y-3">
@@ -129,21 +128,11 @@ export function DialogoRegistroVenta({ productos, alGuardar }: { productos: Prod
             </li>
           })}
         </ul> : <p className="text-sm text-muted-foreground">Agregá un producto para empezar.</p>}
-        datos={<details className="rounded-lg border border-border bg-background p-2.5">
-          <summary className="min-h-11 cursor-pointer content-center text-sm font-medium">Datos de la venta</summary>
-          <div className="mt-2 space-y-3">
-            <div className="space-y-1"><Label htmlFor="venta-fecha">Fecha de la venta *</Label>
-              <Input id="venta-fecha" type="date" value={fecha} onChange={e => { setFecha(e.target.value); setResultado(null) }} required
-                aria-invalid={Boolean(errores.fechaOperacion)} aria-describedby={errores.fechaOperacion ? "venta-error-fecha" : undefined} className="min-h-11" />
-              {errores.fechaOperacion && <p id="venta-error-fecha" className="text-sm text-destructive">{errores.fechaOperacion}</p>}
-            </div>
-            <div className="space-y-1"><Label htmlFor="venta-comprador">Comprador (opcional)</Label>
-              <Input id="venta-comprador" value={comprador} onChange={e => { setComprador(e.target.value); setResultado(null) }} placeholder="Consumidor Final"
-                aria-invalid={Boolean(errores.comprador)} aria-describedby={errores.comprador ? "venta-error-comprador" : undefined} className="min-h-11" />
-              {errores.comprador && <p id="venta-error-comprador" className="text-sm text-destructive">{errores.comprador}</p>}
-            </div>
-          </div>
-        </details>}
+        datos={<div className="min-w-0 space-y-1"><Label htmlFor="venta-fecha">Fecha de la venta *</Label>
+          <Input id="venta-fecha" type="date" value={fecha} onChange={e => { setFecha(e.target.value); setResultado(null) }} required
+            aria-invalid={Boolean(errores.fechaOperacion)} aria-describedby={errores.fechaOperacion ? "venta-error-fecha" : undefined} className="min-h-11 min-w-0" />
+          {errores.fechaOperacion && <p id="venta-error-fecha" className="text-sm text-destructive">{errores.fechaOperacion}</p>}
+        </div>}
         error={mensaje && <div role="alert" tabIndex={-1} data-error-operacion className="text-sm text-destructive">
           {mensaje}{resultado?.estado === "sesion_requerida" && <><br /><Link href="/admin/login" className="underline">Iniciar sesión</Link></>}
         </div>} />}

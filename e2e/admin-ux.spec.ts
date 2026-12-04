@@ -78,14 +78,10 @@ test.afterAll(async () => {
   } finally { await c.pool.end(); await borrarCuentaDePrueba() }
 })
 
-async function verificarAnchos(page: Page, medirDialogo: boolean, captura: (ancho: number) => Promise<void>) {
+async function verificarAnchos(page: Page, captura: (ancho: number) => Promise<void>) {
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: width >= 768 ? 900 : 844 })
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    if (medirDialogo) {
-      await expect.poll(() => page.getByRole("dialog").evaluate(d => d.scrollWidth <= d.clientWidth + 1)).toBe(true)
-      await expect.poll(() => page.getByRole("dialog").locator("[data-cuerpo-operacion]").evaluate(d => d.scrollWidth <= d.clientWidth + 1)).toBe(true)
-    }
     if (width === 390 || width === 1440) {
       await page.evaluate(() => document.fonts.ready)
       await captura(width)
@@ -93,13 +89,44 @@ async function verificarAnchos(page: Page, medirDialogo: boolean, captura: (anch
   }
 }
 
-async function comprobarBarraFija(dialogo: Locator) {
-  await expect(dialogo.getByRole("heading", { name: "Selección" })).toBeFocused()
-  for (const control of [dialogo.getByRole("heading", { level: 2 }), dialogo.getByRole("button", { name: /^Confirmar / })]) {
+async function comprobarControlesVisibles(...controles: Locator[]) {
+  for (const control of controles) {
+    await expect(control).toBeVisible()
     await expect.poll(() => control.evaluate(e => {
       const { top, bottom } = e.getBoundingClientRect()
       return top >= 0 && bottom <= innerHeight
     })).toBe(true)
+  }
+}
+
+async function verificarPasosMoviles(page: Page, dialogo: Locator, operacion: "venta" | "compra", capturar: (paso: "seleccion" | "revision") => Promise<void>) {
+  const continuar = dialogo.getByRole("button", { name: "Continuar", exact: true })
+  const registrar = dialogo.getByRole("button", { name: `Registrar ${operacion}`, exact: true })
+  const selector = dialogo.getByRole("region", { name: "Selección de productos" })
+  const resumen = dialogo.getByRole("region", { name: "Resumen de productos" })
+  const encabezado = dialogo.getByRole("heading", { level: 2 })
+  const cuerpo = dialogo.locator("[data-cuerpo-operacion]")
+  for (const width of [320, 360, 430, 390]) {
+    await page.setViewportSize({ width, height: 740 })
+    await expect(dialogo.getByText("Paso 1 de 3")).toBeVisible()
+    await expect(selector).toBeVisible()
+    await expect(resumen).toBeHidden()
+    await expect(registrar).toBeHidden()
+    await comprobarControlesVisibles(encabezado, continuar)
+    await cuerpo.evaluate(el => { el.scrollTop = 200 })
+    await comprobarControlesVisibles(dialogo.getByRole("searchbox"), continuar)
+    await cuerpo.evaluate(el => { el.scrollTop = 0 })
+    if (width === 390) await capturar("seleccion")
+    await continuar.focus()
+    await page.keyboard.press("Enter")
+    await expect(dialogo.getByText("Paso 2 de 3")).toBeVisible()
+    await expect(dialogo.getByRole("heading", { name: `Revisá la ${operacion}` })).toBeFocused()
+    await expect(selector).toBeHidden()
+    await expect(resumen).toBeVisible()
+    await comprobarControlesVisibles(encabezado, registrar)
+    expect(await cuerpo.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+    if (width === 390) await capturar("revision")
+    else await dialogo.getByRole("button", { name: "Agregar productos", exact: true }).click()
   }
 }
 
@@ -108,7 +135,7 @@ test("tarjetas, navegación y filtros a cuatro anchos", async ({ page }, info) =
   await page.goto("/admin/productos")
   const lista = page.getByRole("list", { name: "Productos registrados" })
   await expect(lista.getByRole("listitem")).toHaveCount(5)
-  await verificarAnchos(page, false, async width => {
+  await verificarAnchos(page, async width => {
     await page.screenshot({ path: info.outputPath(`productos-${width}.png`), animations: "disabled" })
   })
   const buscador = page.getByLabel("Buscar por nombre")
@@ -148,33 +175,42 @@ test("vende dos productos, resuelve cambios concurrentes y permite otra venta", 
   await buscar.clear()
   await dialogo.getByRole("button", { name: /^Agregar Anillo Aura/ }).click()
   await dialogo.getByRole("button", { name: "Aumentar cantidad de Anillo Aura" }).click()
-  const total = dialogo.getByRole("status", { name: "Total a cobrar (estimado)" })
+  const total = dialogo.getByRole("status", { name: "Total estimado" })
   await expect(total).toContainText("43.300")
-  await verificarAnchos(page, true, async width => {
-    await buscar.focus()
-    await page.screenshot({ path: info.outputPath(`ventas-${width}.png`), animations: "disabled" })
-    if (width === 390) {
-      await dialogo.getByRole("button", { name: "Ver selección (3)" }).click()
-      await comprobarBarraFija(dialogo)
-      await page.screenshot({ path: info.outputPath("ventas-seleccion-390.png"), animations: "disabled" })
-    }
+  await verificarPasosMoviles(page, dialogo, "venta", async paso => {
+    await page.screenshot({ path: info.outputPath(`ventas-${paso}-390.png`), animations: "disabled" })
   })
+  const fecha = dialogo.getByLabel("Fecha de la venta *")
+  await fecha.fill("2026-11-19")
+  await dialogo.getByRole("button", { name: "Agregar productos", exact: true }).click()
+  await buscar.fill("collar")
+  await dialogo.getByRole("button", { name: /^Agregar Collar Niebla/ }).click()
+  await dialogo.getByRole("button", { name: "Continuar", exact: true }).click()
+  await expect(fecha).toHaveValue("2026-11-19")
+  await expect(dialogo.getByLabel("Cantidad de Anillo Aura", { exact: true })).toHaveValue("2")
+  await dialogo.getByRole("button", { name: "Quitar Collar Niebla", exact: true }).click()
+  await expect(total).toContainText("43.300")
   const c = con()
   try {
     await c.db.update(inventario).set({ cantidad: 1 }).where(eq(inventario.productoId, ejemplos[0].id))
-    await dialogo.getByRole("button", { name: "Confirmar venta" }).click()
+    await dialogo.getByRole("button", { name: "Registrar venta", exact: true }).click()
     await expect(dialogo.getByRole("alert")).toContainText("hay 1 y la venta pide 2")
     await expect(dialogo.getByLabel("Cantidad de Anillo Aura", { exact: true })).toHaveValue("2")
     expect((await c.db.select().from(inventario).where(eq(inventario.productoId, ejemplos[1].id)))[0].cantidad).toBe(3)
     await c.db.update(inventario).set({ cantidad: 7 }).where(eq(inventario.productoId, ejemplos[0].id))
     await c.db.update(producto).set({ precio: "12500" }).where(eq(producto.id, ejemplos[0].id))
-    await dialogo.getByRole("button", { name: "Confirmar venta" }).click()
+    await dialogo.getByRole("button", { name: "Registrar venta", exact: true }).evaluate(boton => {
+      const enviar = boton as HTMLButtonElement
+      enviar.click()
+      enviar.click()
+    })
     await expect(dialogo.getByRole("heading", { name: "Venta registrada" })).toBeVisible()
     await expect(dialogo.getByText(/El total registrado difiere/)).toBeVisible()
+    await page.screenshot({ path: info.outputPath("ventas-confirmacion-390.png"), animations: "disabled" })
     const saldos = await c.db.select().from(inventario).where(inArray(inventario.productoId, ejemplos.slice(0, 2).map(p => p.id)))
     expect(Object.fromEntries(saldos.map(s => [s.productoId, s.cantidad]))).toEqual({ [ejemplos[0].id]: 5, [ejemplos[1].id]: 2 })
     await dialogo.getByRole("button", { name: "Nueva venta" }).click()
-    await expect(dialogo.getByRole("button", { name: "Confirmar venta" })).toBeDisabled()
+    await expect(dialogo.getByRole("button", { name: "Continuar" })).toBeDisabled()
   } finally { await c.pool.end() }
 })
 
@@ -203,18 +239,19 @@ test("mantiene dos costos, crea un producto oculto con saldo cero y suma la entr
     expect(await c.db.select().from(movimientoStock).where(eq(movimientoStock.productoId, creado.id))).toHaveLength(0)
     await dialogo.getByLabel("Costo unitario de Dije Mareas, línea 3").fill("2700")
     await expect(dialogo.getByRole("status", { name: "Total estimado" })).toContainText("16.400")
-    await verificarAnchos(page, true, async width => {
-      await dialogo.getByRole("searchbox").focus()
-      await page.screenshot({ path: info.outputPath(`compras-${width}.png`), animations: "disabled" })
-      if (width === 390) {
-        await dialogo.getByRole("button", { name: "Ver selección (5)" }).click()
-        await comprobarBarraFija(dialogo)
-        await page.screenshot({ path: info.outputPath("compras-seleccion-390.png"), animations: "disabled" })
-      }
+    await verificarPasosMoviles(page, dialogo, "compra", async paso => {
+      await page.screenshot({ path: info.outputPath(`compras-${paso}-390.png`), animations: "disabled" })
     })
-    await dialogo.getByRole("button", { name: "Confirmar compra" }).click()
+    await expect(dialogo.getByLabel("Cantidad de Aros Lumbre, línea 1", { exact: true })).toHaveValue("3")
+    await expect(dialogo.getByLabel("Costo unitario de Aros Lumbre, línea 1")).toHaveValue("3500")
+    await expect(dialogo.getByLabel("Costo unitario de Aros Lumbre, línea 2")).toHaveValue("3200")
+    await expect(dialogo.getByLabel("Costo unitario de Dije Mareas, línea 3")).toHaveValue("2700")
+    await dialogo.getByRole("button", { name: "Registrar compra", exact: true }).evaluate(boton => {
+      const enviar = boton as HTMLButtonElement
+      enviar.click()
+      enviar.click()
+    })
     await expect(dialogo.getByRole("heading", { name: "Compra registrada" })).toBeVisible()
-    await page.setViewportSize({ width: 390, height: 844 })
     await page.screenshot({ path: info.outputPath("compras-confirmacion-390.png"), animations: "disabled" })
     expect(await c.db.select().from(movimientoStock).where(eq(movimientoStock.productoId, creado.id))).toHaveLength(1)
     const [linea] = await c.db.select().from(compraLinea).where(eq(compraLinea.productoId, creado.id))

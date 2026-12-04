@@ -10,8 +10,9 @@ Ventas y Compras usan acciones separadas y el contrato de Inventario. Productos 
 
 ## Decisions
 
-- Una sola interacción de selección y revisión dentro del diálogo. El selector limita las tarjetas renderizadas a 24 por página y reutiliza ImagenProducto. La imagen se proyecta al cliente autenticado como URL opcional del mismo lote, sin identificadores internos del proveedor.
+- En móvil el diálogo muestra selección, revisión y confirmación como pasos separados. Buscar y filtrar queda visible al recorrer el catálogo. El pie mantiene accesible la acción del paso. En escritorio se conservan los dos paneles con un solo formulario y el mismo estado. El selector limita las tarjetas renderizadas a 24 por página y reutiliza ImagenProducto. La imagen se proyecta al cliente autenticado como URL opcional del mismo lote, sin identificadores internos del proveedor.
 - Ventas agrupa los toques de un producto en una cantidad. Compras conserva una acción explícita para agregar una línea con otro costo. Ambos usan estimación decimal existente y sus acciones originales.
+- Fecha visible y editable en revisión. El registro habitual de Ventas usa comprador vacío. El contrato y el historial siguen admitiendo compradores. En Compras, proveedor y nota permanecen en Datos de la compra, y un costo incompleto se señala como pendiente hasta intentar registrar.
 - Ante una respuesta incierta se conserva el envío y su clave. El formulario permite repetir el mismo contenido aunque se cierre y reabra el diálogo dentro de la misma página. Ante un rechazo definitivo el nuevo envío usa otra clave.
 - El precio de venta se relee en servidor al confirmar. Si el total difiere del visto al enviar, el comprobante muestra ambos importes y solicita revisar el cobro. Una reconfirmación previa con cotización necesitaría aprobación del contrato.
 - El alta desde Compras reutiliza el formulario con campos obligatorios, crea un saldo de cero y retorna a la operación conservada en memoria. El producto oculto queda persistido aunque se abandone la compra.

@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react"
-import { ArrowDown, Check, CheckCircle2, ImageOff, Minus, Plus, Search, Trash2, X } from "lucide-react"
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, ImageOff, Minus, Plus, Search, Trash2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { ImagenProducto } from "@/components/ui/imagen-producto"
@@ -12,6 +12,11 @@ import { formatearPrecioPublico } from "@/lib/modulos/catalogo/presentacion"
 import { cn } from "@/lib/utils"
 
 const TAMANO_PAGINA = 24
+const ESCRITORIO = "(min-width: 64rem)"
+
+function esEscritorio() {
+  return typeof window.matchMedia !== "function" || window.matchMedia(ESCRITORIO).matches
+}
 
 type ProductoSelector = {
   productoId: string
@@ -38,7 +43,7 @@ export function SelectorProductosOperacion({ productos, seleccionados, alSelecci
   const [categoria, filtrar] = useState("")
   const [pagina, irAPagina] = useState(0)
   const buscador = useRef<HTMLInputElement>(null)
-  useEffect(() => { buscador.current?.focus({ preventScroll: true }) }, [])
+  useEffect(() => { if (esEscritorio()) buscador.current?.focus({ preventScroll: true }) }, [])
   const opciones = useMemo(() => productos.map(producto => ({ producto, nombre: normalizarBusqueda(producto.nombre) })), [productos])
   const categorias = useMemo(() => [...new Set(productos.map(p => p.categoriaNombre))].sort((a, b) => a.localeCompare(b, "es")), [productos])
   const consulta = normalizarBusqueda(busqueda)
@@ -48,8 +53,9 @@ export function SelectorProductosOperacion({ productos, seleccionados, alSelecci
   const inicio = actual * TAMANO_PAGINA
 
   return <section aria-label="Selección de productos" className="min-w-0 space-y-3">
-    <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,0.55fr)]">
-      <div className={cn("min-w-0 space-y-1", categorias.length < 2 && "sm:col-span-2")}>
+    <div className="sticky top-0 z-10 -mx-4 grid gap-2 border-b border-border bg-background px-4 py-2 sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:border-0 lg:p-0"
+      style={{ gridTemplateColumns: categorias.length > 1 ? "minmax(0, 1fr) minmax(0, 0.65fr)" : "minmax(0, 1fr)" }}>
+      <div className="min-w-0 space-y-1">
         <Label htmlFor={id}>Buscar producto</Label>
         <div className="relative">
           <Search aria-hidden className="pointer-events-none absolute left-3 top-3.5 size-4 text-muted-foreground" />
@@ -79,8 +85,8 @@ export function SelectorProductosOperacion({ productos, seleccionados, alSelecci
           <button type="button" onClick={() => alSeleccionar(p.productoId)} disabled={agotado}
             aria-label={agotado ? `${p.nombre}, sin stock` : `Agregar ${p.nombre}, ${p.saldo} en stock${p.precio !== undefined ? `, ${formatearPrecioPublico(p.precio)}` : ""}${cantidad ? `, ${cantidad} en la selección` : ""}`}
             className={cn("group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-xl border bg-background text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-70", cantidad ? "border-primary" : "border-border hover:border-primary")}>
-            <span className="relative flex aspect-[3/2] w-full items-center justify-center overflow-hidden bg-card text-muted-foreground">
-              {p.imagenUrl ? <ImagenProducto src={p.imagenUrl} alt="" fill sizes="(max-width: 639px) 45vw, 180px" className="object-cover" /> : <ImageOff className="size-5" aria-hidden />}
+            <span className="relative flex h-[clamp(4rem,19vw,6rem)] w-full items-center justify-center overflow-hidden bg-card text-muted-foreground lg:aspect-[3/2] lg:h-auto">
+              {p.imagenUrl ? <ImagenProducto src={p.imagenUrl} alt="" fill sizes="(max-width: 1023px) 45vw, 180px" className="object-cover" /> : <ImageOff className="size-5" aria-hidden />}
               {!!cantidad && <span aria-hidden className="absolute right-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-brand px-2 py-1 text-xs font-semibold text-brand-foreground"><Check className="size-3" />{cantidad}</span>}
             </span>
             <span className="grid w-full gap-1 p-2.5">
@@ -175,48 +181,86 @@ export function DialogoOperacionRapida({ titulo, descripcion, abierto, cambiarAp
   </Dialog>
 }
 
-export function FormularioOperacionRapida({ nombre, formulario, enviar, selector, resumen, datos, error, unidades, total, etiquetaTotal, confirmar, enviando, bloqueado, disabled }: {
+export function FormularioOperacionRapida({ nombre, tituloRevision, formulario, enviar, selector, resumen, datos, error, productosSeleccionados, total, etiquetaTotal, totalEnSeleccion = false, totalParcial = false, confirmar, enviando, bloqueado, disabled }: {
   nombre: string
+  tituloRevision: string
   formulario: React.RefObject<HTMLFormElement | null>
   enviar: (evento: FormEvent<HTMLFormElement>) => void
   selector: ReactNode
   resumen: ReactNode
   datos: ReactNode
   error: ReactNode
-  unidades: number
+  productosSeleccionados: number
   total: string
   etiquetaTotal: string
+  totalEnSeleccion?: boolean
+  totalParcial?: boolean
   confirmar: string
   enviando: boolean
   bloqueado: boolean
   disabled: boolean
 }) {
-  const seleccion = useRef<HTMLHeadingElement>(null)
-  return <form ref={formulario} aria-label={nombre} noValidate onSubmit={enviar}
+  const [paso, setPaso] = useState<"seleccion" | "revision">(bloqueado ? "revision" : "seleccion")
+  const revisando = paso === "revision"
+  const cuerpo = useRef<HTMLDivElement>(null)
+  const encabezado = useRef<HTMLHeadingElement>(null)
+  const posicionCatalogo = useRef(0)
+  const cabecera = revisando ? tituloRevision : "Elegí los productos"
+
+  useEffect(() => {
+    if (esEscritorio()) return
+    if (cuerpo.current) cuerpo.current.scrollTop = revisando ? 0 : posicionCatalogo.current
+    encabezado.current?.focus({ preventScroll: true })
+  }, [revisando])
+
+  function revisar() {
+    if (cuerpo.current) posicionCatalogo.current = cuerpo.current.scrollTop
+    setPaso("revision")
+  }
+
+  function registrar(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (disabled || (!revisando && !esEscritorio())) return
+    if (!revisando) setPaso("revision")
+    enviar(e)
+  }
+
+  return <form ref={formulario} aria-label={nombre} noValidate onSubmit={registrar}
     onKeyDown={e => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault() }}
     className="flex min-h-0 grow flex-col">
-    <div data-cuerpo-operacion className="min-h-0 grow overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
+    <div className="shrink-0 px-4 pt-2 sm:px-6 lg:hidden">
+      <p className="text-xs font-medium text-muted-foreground">Paso {revisando ? 2 : 1} de 3</p>
+      <h3 tabIndex={-1} ref={encabezado} className="font-serif text-xl focus:outline-none">{cabecera}</h3>
+    </div>
+    <div ref={cuerpo} data-cuerpo-operacion className="min-h-0 grow overflow-y-auto overscroll-contain px-4 pb-4 sm:px-6 lg:pt-4">
       <fieldset disabled={bloqueado} className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:gap-6">
         <legend className="sr-only">Datos de la operación</legend>
-        <div className="min-w-0 space-y-4">{selector}</div>
-        <section aria-label="Resumen de productos" className="min-w-0 space-y-3 rounded-xl border border-border bg-card/35 p-3 sm:p-4">
-          <h3 ref={seleccion} tabIndex={-1} className="text-sm font-semibold">Selección</h3>
-          {resumen}
+        <div className={cn("min-w-0 space-y-3", revisando && "hidden lg:block")}>{selector}</div>
+        <section aria-label="Resumen de productos"
+          className={cn("min-w-0 space-y-3 pt-3 lg:rounded-xl lg:border lg:border-border lg:bg-card/35 lg:p-4", !revisando && "hidden lg:block")}>
+          <h3 className="hidden text-sm font-semibold lg:block">Selección</h3>
           {datos}
+          {resumen}
         </section>
       </fieldset>
     </div>
     <footer className="shrink-0 space-y-2 border-t border-border bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
-      {error}
-      <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
-        <div role="status" aria-label={etiquetaTotal} className="min-w-0 break-words">
-          <p className="text-xs text-muted-foreground">{etiquetaTotal}</p>
+      {error && <div className={cn(!revisando && "hidden lg:block")}>{error}</div>}
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div role="status" className={cn("min-w-0 text-sm font-medium lg:hidden", revisando && "hidden")}>
+          {productosSeleccionados} {productosSeleccionados === 1 ? "producto seleccionado" : "productos seleccionados"}
+        </div>
+        <div role="status" aria-label={etiquetaTotal} className={cn("min-w-0 break-words", !revisando && !totalEnSeleccion && "hidden lg:block")}>
+          <p className="text-xs text-muted-foreground">{totalParcial ? "Total parcial · faltan costos" : etiquetaTotal}</p>
           <p className="text-xl font-semibold tabular-nums [overflow-wrap:anywhere]">{formatearPrecioPublico(total)}</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {unidades > 0 && <Button type="button" variant="outline" className="min-h-11" onClick={() => { if (seleccion.current) enfocarEnCuerpo(seleccion.current, true) }}>
-            <ArrowDown aria-hidden /> Ver selección ({unidades})
-          </Button>}
+        {!revisando && <Button type="button" className="min-h-11 w-full lg:hidden" disabled={!productosSeleccionados || bloqueado} onClick={revisar}>
+          Continuar <ArrowRight aria-hidden />
+        </Button>}
+        <div className={cn("w-full flex-wrap gap-2 lg:ml-auto lg:w-auto", revisando ? "flex" : "hidden lg:flex")}>
+          <Button type="button" variant="outline" className="min-h-11 flex-1 lg:hidden" disabled={bloqueado} onClick={() => setPaso("seleccion")}>
+            <ArrowLeft aria-hidden /> Agregar productos
+          </Button>
           <PendingButton type="submit" className="min-h-11" pending={enviando} pendingLabel="Guardando…" disabled={disabled}>{confirmar}</PendingButton>
         </div>
       </div>
@@ -224,22 +268,25 @@ export function FormularioOperacionRapida({ nombre, formulario, enviar, selector
   </form>
 }
 
-export function ConfirmacionOperacion({ titulo, importe, detalle, nueva, alReiniciar, alCerrar }: {
+export function ConfirmacionOperacion({ titulo, importe, detalle, unidades, nueva, alReiniciar, alCerrar }: {
   titulo: string
   importe: string
   detalle: string
+  unidades: number
   nueva: string
   alReiniciar: () => void
   alCerrar: () => void
 }) {
   const encabezado = useRef<HTMLHeadingElement>(null)
   useEffect(() => { encabezado.current?.focus() }, [])
-  return <section className="flex min-h-0 grow flex-col items-center justify-center gap-4 overflow-y-auto p-5 text-center">
-    <CheckCircle2 className="size-10 text-success" aria-hidden />
+  return <section className="flex min-h-0 grow flex-col items-center gap-3 overflow-y-auto px-5 pb-6 pt-10 text-center sm:justify-center">
+    <p className="text-xs font-medium text-muted-foreground lg:hidden">Paso 3 de 3</p>
+    <CheckCircle2 className="size-9 text-success" aria-hidden />
     <h3 ref={encabezado} tabIndex={-1} className="font-serif text-3xl">{titulo}</h3>
     <p className="max-w-full text-2xl font-semibold tabular-nums [overflow-wrap:anywhere]">{formatearPrecioPublico(importe)}</p>
+    <p className="text-sm text-muted-foreground">{unidades} {unidades === 1 ? "unidad" : "unidades"}</p>
     <p className="max-w-md text-sm text-muted-foreground">{detalle}</p>
-    <div className="flex flex-wrap justify-center gap-2">
+    <div className="grid w-full max-w-sm gap-2 pt-2 sm:flex sm:justify-center">
       <Button type="button" className="min-h-11" onClick={alReiniciar}>{nueva}</Button>
       <Button type="button" variant="outline" className="min-h-11" onClick={alCerrar}>Volver al historial</Button>
     </div>

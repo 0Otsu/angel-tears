@@ -93,7 +93,7 @@ describe("registrar venta", () => {
     fireEvent.click(screen.getByRole("button", { name: new RegExp(`^Agregar ${nombre},`) }))
     fireEvent.change(campoCantidad(nombre), { target: { value: cantidad } })
   }
-  const confirmar = () => fireEvent.click(screen.getByRole("button", { name: "Confirmar venta" }))
+  const confirmar = () => fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Registrar venta" }))
 
   it("no permite abrir el registro sin productos", () => {
     render(<VentasAdmin productos={[]} filtros={sinFiltros} hayMas={false} ventas={[]} />)
@@ -107,7 +107,7 @@ describe("registrar venta", () => {
     expect((screen.getByLabelText("Fecha de la venta *") as HTMLInputElement).value).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     expect((screen.getByRole("button", { name: "Collar, sin stock" }) as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByRole("button", { name: /^Agregar Anillo/ }) as HTMLButtonElement).disabled).toBe(false)
-    expect(screen.getByLabelText("Comprador (opcional)").getAttribute("placeholder")).toBe("Consumidor Final")
+    expect(screen.queryByLabelText(/Comprador/)).toBeNull()
   })
 
   it("agrega y quita lineas, y estima subtotales y total exactos", () => {
@@ -118,28 +118,28 @@ describe("registrar venta", () => {
     const resumen = within(screen.getByRole("region", { name: "Resumen de productos" }))
     expect(resumen.getByText("$20,20")).toBeTruthy()
     expect(resumen.getByText("$0,30")).toBeTruthy()
-    expect(screen.getByRole("status", { name: "Total a cobrar (estimado)" }).textContent).toContain("$20,50")
+    expect(screen.getByRole("status", { name: "Total estimado" }).textContent).toContain("$20,50")
     fireEvent.click(screen.getByRole("button", { name: "Quitar Pulsera" }))
     expect(screen.queryByLabelText("Cantidad de Pulsera")).toBeNull()
     fireEvent.click(screen.getByRole("button", { name: "Quitar Anillo" }))
-    expect((screen.getByRole("button", { name: "Confirmar venta" }) as HTMLButtonElement).disabled).toBe(true)
+    expect((within(screen.getByRole("dialog")).getByRole("button", { name: "Registrar venta" }) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it("envía el contenido y permite iniciar otra venta con una clave nueva", async () => {
     registrar.mockResolvedValue({ estado: "ok", repetido: false, venta: ventaDetalle() })
     abrir()
-    fireEvent.change(screen.getByLabelText("Comprador (opcional)"), { target: { value: "Ana" } })
+    fireEvent.change(screen.getByLabelText("Fecha de la venta *"), { target: { value: "2026-11-05" } })
     elegir("p1", "2")
     confirmar()
 
     await screen.findByRole("heading", { name: "Venta registrada" })
     expect(registrar).toHaveBeenCalledTimes(1)
     expect(registrar.mock.calls[0][0]).toMatchObject({
-      comprador: "Ana", lineas: [{ productoId: "p1", cantidad: "2" }],
+      comprador: "", fechaOperacion: "2026-11-05", lineas: [{ productoId: "p1", cantidad: "2" }],
     })
     expect(registrar.mock.calls[0][0].claveSolicitud).toMatch(/^[0-9a-f-]{36}$/)
     fireEvent.click(screen.getByRole("button", { name: "Nueva venta" }))
-    expect((screen.getByLabelText("Comprador (opcional)") as HTMLInputElement).value).toBe("")
+    expect(screen.queryByLabelText(/Comprador/)).toBeNull()
     expect(screen.queryByLabelText("Cantidad de Anillo")).toBeNull()
     elegir("p1", "1")
     confirmar()

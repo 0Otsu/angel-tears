@@ -47,7 +47,6 @@ export function DialogoRegistroCompra({ productos, proveedores, categorias, alGu
   for (const linea of lineas) {
     seleccionados.set(linea.productoId, (seleccionados.get(linea.productoId) ?? 0) + cantidadParaVista(linea.cantidad))
   }
-  const unidades = [...seleccionados.values()].reduce((total, cantidad) => total + cantidad, 0)
   const estimacion = estimarCompra(lineas)
   const errores = resultado?.estado === "datos_invalidos" ? resultado.errores : {}
 
@@ -130,6 +129,7 @@ export function DialogoRegistroCompra({ productos, proveedores, categorias, alGu
     abierto={abierto} cambiarApertura={cambiarApertura} enviando={enviando || altaOcupada} pendiente={pendiente}
     deshabilitado={!catalogo.length && categorias === undefined && !pendiente}>
     {confirmado ? <ConfirmacionOperacion titulo="Compra registrada" importe={confirmado.compra.total}
+      unidades={confirmado.compra.lineas.reduce((total, linea) => total + linea.cantidad, 0)}
       detalle={confirmado.repetido ? "La compra ya estaba registrada. No se sumó stock otra vez." : "El stock se actualizó."}
       nueva="Nueva compra" alReiniciar={reiniciar} alCerrar={() => cambiarApertura(false)} />
       : alta && categorias ? <div className="min-h-0 grow overflow-y-auto p-4 sm:p-6">
@@ -144,8 +144,9 @@ export function DialogoRegistroCompra({ productos, proveedores, categorias, alGu
             mostrarAlta(false)
           }} />
       </div>
-      : <FormularioOperacionRapida nombre="Registrar compra" formulario={formulario} enviar={enviar} unidades={unidades} total={estimacion.total}
-        etiquetaTotal="Total estimado" confirmar={pendiente ? "Reintentar compra" : "Confirmar compra"}
+      : <FormularioOperacionRapida nombre="Registrar compra" tituloRevision="Revisá la compra" formulario={formulario} enviar={enviar}
+        productosSeleccionados={seleccionados.size} total={estimacion.total} totalParcial={lineas.some(l => !l.costoUnitario.trim())}
+        etiquetaTotal="Total estimado" confirmar={pendiente ? "Reintentar compra" : "Registrar compra"}
         enviando={enviando} bloqueado={enviando || pendiente} disabled={lineas.length === 0 || resultado?.estado === "conflicto_solicitud"}
         selector={<>
           {avisoAlta && <p role="status" className="rounded-lg bg-success-subtle p-3 text-sm text-success">{avisoAlta}</p>}
@@ -184,14 +185,15 @@ export function DialogoRegistroCompra({ productos, proveedores, categorias, alGu
             </li>
           })}
         </ul> : <p className="text-sm text-muted-foreground">Agregá la mercadería recibida.</p>}
-        datos={<details className="rounded-lg border border-border bg-background p-2.5">
-          <summary className="min-h-11 cursor-pointer content-center text-sm font-medium">Datos de la compra</summary>
-          <div className="mt-2 space-y-3">
-            <div className="space-y-1"><Label htmlFor="compra-fecha">Fecha de la compra *</Label>
-              <Input id="compra-fecha" type="date" value={fecha} onChange={e => { setFecha(e.target.value); setResultado(null) }} required className="min-h-11"
-                aria-invalid={Boolean(errores.fechaOperacion)} aria-describedby={errores.fechaOperacion ? "compra-error-fecha" : undefined} />
-              {errores.fechaOperacion && <p id="compra-error-fecha" className="text-sm text-destructive">{errores.fechaOperacion}</p>}
-            </div>
+        datos={<div className="space-y-3">
+          <div className="min-w-0 space-y-1"><Label htmlFor="compra-fecha">Fecha de la compra *</Label>
+            <Input id="compra-fecha" type="date" value={fecha} onChange={e => { setFecha(e.target.value); setResultado(null) }} required className="min-h-11 min-w-0"
+              aria-invalid={Boolean(errores.fechaOperacion)} aria-describedby={errores.fechaOperacion ? "compra-error-fecha" : undefined} />
+            {errores.fechaOperacion && <p id="compra-error-fecha" className="text-sm text-destructive">{errores.fechaOperacion}</p>}
+          </div>
+          <details className="rounded-lg border border-border bg-background px-3">
+            <summary className="min-h-11 cursor-pointer content-center text-sm font-medium">Datos de la compra</summary>
+            <div className="space-y-3 pb-3">
             <div className="space-y-1"><Label htmlFor="compra-proveedor">Proveedor (opcional)</Label>
               <select id="compra-proveedor" value={proveedorId} onChange={e => { setProveedorId(e.target.value); setResultado(null) }} className="min-h-11 w-full rounded-md border bg-background px-3 text-sm"
                 aria-invalid={Boolean(errores.proveedorId)} aria-describedby={errores.proveedorId ? "compra-error-proveedor" : undefined}>
@@ -204,8 +206,9 @@ export function DialogoRegistroCompra({ productos, proveedores, categorias, alGu
                 aria-invalid={Boolean(errores.nota)} aria-describedby={errores.nota ? "compra-error-nota" : undefined} />
               {errores.nota && <p id="compra-error-nota" className="text-sm text-destructive">{errores.nota}</p>}
             </div>
-          </div>
-        </details>}
+            </div>
+          </details>
+        </div>}
         error={mensaje && <div role="alert" tabIndex={-1} data-error-operacion className="text-sm text-destructive">
           {mensaje}{resultado?.estado === "sesion_requerida" && <><br /><Link href="/admin/login" className="underline">Iniciar sesión</Link></>}
         </div>} />}

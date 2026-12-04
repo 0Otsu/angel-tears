@@ -4,6 +4,17 @@
 
 Ventas y Compras SHALL ofrecer búsqueda, selección directa y cantidades de los productos admitidos por sus reglas actuales, con total visible al registrar. Los flujos SHALL conservar la validación y el registro transaccional en servidor.
 
+#### Scenario: Selección y revisión en móvil
+
+- **WHEN** la administradora selecciona productos en un teléfono y elige Continuar
+- **THEN** se muestra solo la revisión con cantidades, subtotales, fecha y acción de registro
+- **AND** al volver se conserva la selección y al regresar se conservan las cantidades, la fecha y los costos ingresados
+
+#### Scenario: Registro habitual de una venta
+
+- **WHEN** se registra una venta desde el nuevo flujo
+- **THEN** el comprador queda vacío y las ventas históricas conservan sus datos
+
 #### Scenario: Confirmación y nueva operación
 
 - **WHEN** la administradora confirma una operación válida
@@ -22,6 +33,11 @@ Compras SHALL mantener costos por línea y permitir crear un producto con los da
 
 - **WHEN** el mismo producto se recibe en dos líneas con costos distintos
 - **THEN** se conserva cada costo y el saldo suma la cantidad de ambas líneas al confirmar
+
+#### Scenario: Costo aún sin completar
+
+- **WHEN** la administradora selecciona un producto y abre la revisión
+- **THEN** puede completar el costo sin que se indique un error antes del intento de registro
 
 #### Scenario: Alta durante una compra
 
