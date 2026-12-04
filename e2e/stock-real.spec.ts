@@ -70,9 +70,10 @@ for (const [vista, width, height] of [["desktop", 1280, 900], ["mobile", 390, 84
     await page.goto("/admin/stock")
     await expect(page.getByText("Datos de demostración")).toHaveCount(0)
     await expect(page).toHaveURL(/\/admin\/productos$/)
-    const tarjeta = page.getByRole("table", { name: "Productos registrados" }).getByRole("row").filter({ hasText: NOMBRE })
+    const tarjeta = page.getByRole("list", { name: "Productos registrados" }).getByRole("listitem").filter({ hasText: NOMBRE })
     await expect(tarjeta).toContainText("Sin stock")
-    await page.getByRole("button", { name: `Editar ${NOMBRE}` }).click()
+    await tarjeta.getByRole("button", { name: `Acciones de ${NOMBRE}` }).click()
+    await page.getByRole("menuitem", { name: "Editar", exact: true }).click()
     const existencias = page.getByRole("region", { name: "Existencias" })
 
     // Un decremento con saldo 0 se rechaza y conserva el formulario.
@@ -116,7 +117,8 @@ for (const [vista, width, height] of [["desktop", 1280, 900], ["mobile", 390, 84
     await page.getByLabel("Estado de stock").selectOption("disponible")
     await expect(tarjeta).toHaveCount(0)
     await page.getByLabel("Estado de stock").selectOption("")
-    await page.getByRole("button", { name: `Editar ${NOMBRE}` }).click()
+    await tarjeta.getByRole("button", { name: `Acciones de ${NOMBRE}` }).click()
+    await page.getByRole("menuitem", { name: "Editar", exact: true }).click()
 
     // Historial con el movimiento registrado.
     await page.getByRole("button", {name:`Ver historial de ${NOMBRE}`}).click()
