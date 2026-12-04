@@ -55,13 +55,13 @@ export function SelectorProductosOperacion({ productos, seleccionados, alSelecci
 
   return <section aria-label="Selección de productos" className="min-w-0 space-y-3">
     <div className="sticky top-0 z-10 -mx-4 space-y-2 border-b border-border bg-background px-4 py-2 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
-      <div className={cn("grid gap-2", categorias.length > 1 && "grid-cols-[minmax(0,1fr)_minmax(0,0.65fr)]")}>
+      <div className={cn("grid gap-2", !venta && categorias.length > 1 && "grid-cols-[minmax(0,1fr)_minmax(0,0.65fr)]")}>
         <div className="min-w-0 space-y-1">
           <Label htmlFor={id}>Buscar producto</Label>
           <div className="relative">
-            <Search aria-hidden className="pointer-events-none absolute left-3 top-3.5 size-4 text-muted-foreground" />
+            <Search aria-hidden className={cn("pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground", venta && "size-5")} />
             <Input ref={buscador} id={id} type="search" value={busqueda} placeholder="Ej. pulsera"
-              className="h-11 pl-9" autoComplete="off" onChange={e => { buscar(e.target.value); irAPagina(0) }} />
+              className={venta ? "h-12 pl-10 md:text-base" : "h-11 pl-9"} autoComplete="off" onChange={e => { buscar(e.target.value); irAPagina(0) }} />
           </div>
         </div>
         {categorias.length > 1 && <div className="min-w-0 space-y-1">
@@ -85,16 +85,20 @@ export function SelectorProductosOperacion({ productos, seleccionados, alSelecci
         return <li key={p.productoId} className="min-w-0">
           <button type="button" onClick={() => alSeleccionar(p.productoId)} disabled={agotado}
             aria-label={agotado ? `${p.nombre}, sin stock` : `Agregar ${p.nombre}, ${p.saldo} en stock${p.precio !== undefined ? `, ${formatearPrecioPublico(p.precio)}` : ""}${cantidad ? `, ${cantidad} en la selección` : ""}`}
-            className={cn("flex h-full w-full min-w-0 flex-col overflow-hidden rounded-xl border bg-background text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-70", cantidad ? "border-brand-border bg-brand/15" : "border-border hover:border-primary")}>
+            className={cn("flex h-full w-full min-w-0 flex-col overflow-hidden rounded-xl border bg-background text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary", cantidad ? "border-brand-border bg-brand/15" : "border-border hover:border-primary", venta && cantidad && "ring-1 ring-inset ring-brand-border", agotado && "bg-card/50")}>
             <span className="relative flex h-[clamp(4rem,19vw,6rem)] w-full items-center justify-center overflow-hidden bg-card text-muted-foreground lg:aspect-[3/2] lg:h-auto">
               {p.imagenUrl ? <ImagenProducto src={p.imagenUrl} alt="" fill sizes="(max-width: 1023px) 45vw, 180px" className="object-cover" /> : <ImageOff className="size-5" aria-hidden />}
-              {!!cantidad && <span aria-hidden className="absolute right-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-brand px-2 py-1 text-xs font-semibold text-brand-foreground"><Check className="size-3" />{cantidad}</span>}
+              {!venta && !!cantidad && <span aria-hidden className="absolute right-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-brand px-2 py-1 text-xs font-semibold text-brand-foreground"><Check className="size-3" />{cantidad}</span>}
             </span>
             <span className="grid w-full gap-1 p-2">
               <span className="text-sm font-semibold leading-tight [overflow-wrap:anywhere]">{p.nombre}</span>
               {p.precio !== undefined && <span className="text-sm font-medium leading-tight tabular-nums [overflow-wrap:anywhere]">{formatearPrecioPublico(p.precio)}</span>}
-              <span className="text-xs text-muted-foreground">{p.saldo === 0 ? "Sin stock" : `${p.saldo} en stock`}</span>
+              {(!venta || !agotado) && <span className="text-xs text-muted-foreground">{p.saldo === 0 ? "Sin stock" : `${p.saldo} en stock`}</span>}
             </span>
+            {venta && <span aria-hidden className={cn("mt-auto flex min-h-11 w-full flex-col items-center justify-center gap-0.5 border-t px-1.5 py-1.5 text-center text-xs font-semibold", cantidad ? "border-brand-border bg-brand text-brand-foreground" : "border-border bg-card text-foreground")}>
+              <span className="flex items-center gap-1">{agotado ? "Sin stock" : cantidad ? <><Check className="size-3.5" /> Agregado · {cantidad}</> : <><Plus className="size-3.5" /> Agregar</>}</span>
+              {!!cantidad && <span className="font-normal">Tocá para sumar</span>}
+            </span>}
           </button>
         </li>
       })}
@@ -131,28 +135,29 @@ export function ImporteLinea({ subtotal }: { subtotal?: string | null }) {
   </div>
 }
 
-export function QuitarLineaOperacion({ nombre, quitar }: { nombre: string; quitar: () => void }) {
-  return <Button type="button" size="icon" variant="ghost" className="size-11 text-destructive" aria-label={`Quitar ${nombre}`} onClick={quitar}>
-    <Trash2 aria-hidden />
+export function QuitarLineaOperacion({ nombre, quitar, visible = false }: { nombre: string; quitar: () => void; visible?: boolean }) {
+  return <Button type="button" size={visible ? "sm" : "icon"} variant={visible ? "outline" : "ghost"} className={cn("min-h-11 text-destructive", !visible && "size-11")} aria-label={`Quitar ${nombre}`} onClick={quitar}>
+    <Trash2 aria-hidden /> {visible && "Quitar"}
   </Button>
 }
 
-export function CantidadOperacion({ nombre, id, valor, cambiar, error }: {
+export function CantidadOperacion({ nombre, id, valor, cambiar, error, amplio = false }: {
   nombre: string
   id: string
   valor: string
   cambiar: (cantidad: string) => void
   error?: string
+  amplio?: boolean
 }) {
   const cantidad = cantidadParaVista(valor)
   return <div className="min-w-0 space-y-1">
     <Label htmlFor={id} className="text-xs">Cantidad <span className="sr-only">de {nombre}</span></Label>
     <div className="flex w-fit max-w-full items-center rounded-lg border border-input bg-background focus-within:border-ring">
-      <Button type="button" size="icon" variant="ghost" className="size-10" aria-label={`Disminuir cantidad de ${nombre}`}
+      <Button type="button" size="icon" variant="ghost" className={amplio ? "size-12 rounded-r-none bg-card" : "size-10"} aria-label={`Disminuir cantidad de ${nombre}`}
         disabled={cantidad <= 1} onClick={() => cambiar(String(cantidad - 1))}><Minus aria-hidden /></Button>
       <Input id={id} name="cantidad" type="text" inputMode="numeric" value={valor} required className="h-10 w-10 min-w-0 rounded-none border-0 px-0 text-center tabular-nums shadow-none"
         aria-invalid={Boolean(error)} aria-describedby={error ? id + "-error" : undefined} onChange={e => cambiar(e.target.value)} />
-      <Button type="button" size="icon" variant="ghost" className="size-10" aria-label={`Aumentar cantidad de ${nombre}`}
+      <Button type="button" size="icon" variant="ghost" className={amplio ? "size-12 rounded-l-none bg-card" : "size-10"} aria-label={`Aumentar cantidad de ${nombre}`}
         onClick={() => cambiar(String(cantidad + 1))}><Plus aria-hidden /></Button>
     </div>
     {error && <p id={id + "-error"} className="text-sm text-destructive">{error}</p>}
@@ -283,14 +288,14 @@ export function FormularioOperacionRapida({ nombre, tituloRevision, formulario, 
           <p className="text-xs text-muted-foreground">{totalParcial ? "Total parcial · faltan costos" : etiquetaTotal}</p>
           <p className="text-2xl font-semibold leading-tight tabular-nums [overflow-wrap:anywhere]">{formatearPrecioPublico(total)}</p>
         </div>
-        {!revisando && <Button type="button" className="min-h-11 w-full lg:hidden" disabled={!productosSeleccionados || bloqueado} onClick={revisar}>
+        {!revisando && <Button type="button" className={cn("min-h-11 w-full lg:hidden", totalEnSeleccion && "min-h-12")} disabled={!productosSeleccionados || bloqueado} onClick={revisar}>
           Continuar <ArrowRight aria-hidden />
         </Button>}
         <div className={cn("w-full flex-wrap gap-2 lg:ml-auto lg:w-auto", revisando ? "flex" : "hidden lg:flex")}>
-          <Button type="button" variant="outline" className="min-h-11 flex-1 lg:hidden" disabled={bloqueado} onClick={() => setPaso("seleccion")}>
+          <Button type="button" variant="outline" className={cn("min-h-11 flex-1 lg:hidden", totalEnSeleccion && "min-h-12")} disabled={bloqueado} onClick={() => setPaso("seleccion")}>
             <ArrowLeft aria-hidden /> Agregar productos
           </Button>
-          <PendingButton type="submit" className="min-h-11" pending={enviando} pendingLabel="Guardando…" disabled={disabled}>{confirmar}</PendingButton>
+          <PendingButton type="submit" className={cn("min-h-11", totalEnSeleccion && "min-h-12 max-[359px]:w-full")} pending={enviando} pendingLabel="Guardando…" disabled={disabled}>{confirmar}</PendingButton>
         </div>
       </div>
     </footer>

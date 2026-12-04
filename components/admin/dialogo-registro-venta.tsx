@@ -120,10 +120,10 @@ export function DialogoRegistroVenta({ productos, alGuardar }: { productos: Prod
             return <li key={linea.productoId} className="space-y-2 rounded-xl border border-border bg-background px-3 py-2.5">
               <ProductoEnRevision nombre={nombre} imagenUrl={producto?.imagenUrl}
                 detalle={producto && <>{formatearPrecioPublico(producto.precio)} por unidad</>}
-                accion={<QuitarLineaOperacion nombre={nombre} quitar={() => actualizarLinea(linea.productoId)} />} />
+                accion={<QuitarLineaOperacion nombre={nombre} quitar={() => actualizarLinea(linea.productoId)} visible />} />
               {error?.productoId && <p tabIndex={-1} data-error-operacion className="text-sm text-destructive">{error.productoId}</p>}
               <div className="flex items-end justify-between gap-2">
-                <CantidadOperacion id={`venta-cantidad-${linea.productoId}`} nombre={nombre} valor={linea.cantidad} error={error?.cantidad}
+                <CantidadOperacion id={`venta-cantidad-${linea.productoId}`} nombre={nombre} valor={linea.cantidad} error={error?.cantidad} amplio
                   cambiar={cantidad => actualizarLinea(linea.productoId, cantidad)} />
                 <ImporteLinea subtotal={subtotal} />
               </div>
