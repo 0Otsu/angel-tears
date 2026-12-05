@@ -12,7 +12,7 @@ import type {
   ResultadoDetalleAdmin,
   ResultadoRegistroAdmin,
 } from "@/lib/modulos/ventas/administracion-contrato"
-import type { FiltroVentas, ResultadoListadoVentas, ResultadoResumenVentas } from "@/lib/modulos/ventas/contrato"
+import type { FiltroVentas, LeerProductosVendibles, ResultadoListadoVentas, ResultadoResumenVentas } from "@/lib/modulos/ventas/contrato"
 import { listarVentas, obtenerVenta, resumirVentas } from "@/lib/modulos/ventas/lectura"
 import type { ErrorEntradaVenta } from "@/lib/modulos/ventas/reglas-venta"
 import { registrarVenta } from "@/lib/modulos/ventas/registro"
@@ -22,11 +22,13 @@ import { registrarVenta } from "@/lib/modulos/ventas/registro"
 // stock solo cambia por el contrato de Inventario y Producto solo se lee por su contrato.
 
 const uuid = z.uuid()
+const preciosVenta = z.array(z.object({ productoId: uuid, precio: z.string().regex(/^\d{1,16}(?:\.\d{1,2})?$/) }))
 
 const MENSAJES: Record<ErrorEntradaVenta["codigo"], string> = {
   FECHA_INVALIDA: "Ingresá una fecha válida.",
   COMPRADOR_INVALIDO: "El comprador no es válido.",
   SIN_LINEAS: "Agregá al menos un producto.",
+  PRECIOS_NO_REVISADOS: "Volvé a revisar los precios antes de registrar la venta.",
   PRODUCTO_INVALIDO: "Elegí un producto.",
   CANTIDAD_INVALIDA: "Ingresá una cantidad entera mayor a cero.",
 }
@@ -51,12 +53,13 @@ export type DependenciasAdministracionVentas = {
   exigir: ExigirAdministradora
   contrato: ContratoInventario
   consultarProductos: ConsultarProductosInternos
+  leerProductosParaRegistro: LeerProductosVendibles
   /** Saldo actual por producto, con la autorizacion de Inventario. */
   consultarSaldos: (encabezados: Headers) => Promise<readonly { productoId: string; saldo: number; categoriaNombre: string }[]>
 }
 
 export function crearAdministracionVentas(dependencias: DependenciasAdministracionVentas) {
-  const { db, exigir, contrato, consultarProductos, consultarSaldos } = dependencias
+  const { db, exigir, contrato, consultarProductos, consultarSaldos, leerProductosParaRegistro } = dependencias
 
   async function registrar(encabezados: Headers, entrada: unknown): Promise<ResultadoRegistroAdmin> {
     const dato = (typeof entrada === "object" && entrada !== null ? entrada : {}) as Record<string, unknown>
@@ -65,17 +68,17 @@ export function crearAdministracionVentas(dependencias: DependenciasAdministraci
       if (!claveSolicitud.success) {
         return { estado: "datos_invalidos", errores: { claveSolicitud: "Recargá la página e intentá de nuevo." } }
       }
+      const preciosRevisados = preciosVenta.safeParse(dato.preciosRevisados)
       const resultado = await registrarVenta(
         db,
         contrato,
-        // Producto se lee por su contrato (ocultos incluidos); de aqui salen nombre y precio de la linea.
-        async (ids) =>
-          (await consultarProductos(encabezados, ids)).map((p) => ({ id: p.id, nombre: p.nombre, precio: p.precio })),
+        leerProductosParaRegistro,
         {
           claveSolicitud: claveSolicitud.data,
           fechaOperacion: dato.fechaOperacion,
           comprador: dato.comprador,
           lineas: dato.lineas,
+          preciosRevisados: preciosRevisados.data ?? [],
           actorId: administradora.id,
         },
       )

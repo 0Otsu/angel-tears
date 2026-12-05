@@ -8,7 +8,7 @@ import { ErrorSesionRequerida, type ExigirAdministradora } from "@/lib/modulos/a
 import { crearAdministracionInventario } from "@/lib/modulos/inventario/administracion"
 import { crearContratoInventario } from "@/lib/modulos/inventario/persistencia"
 import { crearConsultarProductosInternos } from "@/lib/modulos/productos/consulta-interna"
-import { insertarProductoOcultoConSaldo, leerProductosInternos, sembrarCategorias } from "@/lib/modulos/productos/persistencia"
+import { insertarProductoOcultoConSaldo, leerProductosInternos, leerProductosParaRegistroVenta, sembrarCategorias } from "@/lib/modulos/productos/persistencia"
 import { crearAdministracionVentas } from "@/lib/modulos/ventas/administracion"
 import { crearConexionPruebas } from "@/pruebas/arnes-bd"
 
@@ -37,6 +37,7 @@ describe("administracion de ventas sobre PostgreSQL", () => {
       exigir,
       contrato,
       consultarProductos: crearConsultarProductosInternos(exigir, (ids) => leerProductosInternos(db(), ids)),
+      leerProductosParaRegistro: leerProductosParaRegistroVenta,
       consultarSaldos: async (cabeceras) =>
         (await crearAdministracionInventario({ db: db(), exigir, contrato }).consultar(cabeceras)).filas,
     })
@@ -57,6 +58,7 @@ describe("administracion de ventas sobre PostgreSQL", () => {
     fechaOperacion: "2026-11-05",
     comprador: "",
     lineas: [{ productoId: PRODUCTO_A, cantidad: "2" }],
+    preciosRevisados: [{ productoId: PRODUCTO_A, precio: "10.10" }, { productoId: PRODUCTO_B, precio: "0.10" }],
     ...cambios,
   })
 
@@ -164,6 +166,20 @@ describe("administracion de ventas sobre PostgreSQL", () => {
       const segunda = await administracion().registrar(encabezados, mismo)
 
       expect(segunda).toMatchObject({ estado: "ok", repetido: true })
+      expect(await saldoDe(PRODUCTO_A)).toBe(3)
+    })
+
+    it("exige los precios para un registro nuevo y admite recuperar un envío anterior sin ellos", async () => {
+      const mismo = entrada()
+      const sinPrecios = { ...mismo, preciosRevisados: undefined }
+      const admin = administracion()
+      expect(await admin.registrar(encabezados, sinPrecios)).toEqual({
+        estado: "datos_invalidos", errores: { lineas: "Volvé a revisar los precios antes de registrar la venta." },
+      })
+      expect(await saldoDe(PRODUCTO_A)).toBe(5)
+      expect(await db().select().from(venta)).toHaveLength(0)
+      expect(await admin.registrar(encabezados, mismo)).toMatchObject({ estado: "ok", repetido: false })
+      expect(await admin.registrar(encabezados, sinPrecios)).toMatchObject({ estado: "ok", repetido: true })
       expect(await saldoDe(PRODUCTO_A)).toBe(3)
     })
   })

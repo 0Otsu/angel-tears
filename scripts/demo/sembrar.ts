@@ -3,7 +3,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres"
 import { user } from "../../lib/infraestructura/esquemas/auth"
 import { producto } from "../../lib/infraestructura/esquemas/producto"
 import { proveedor } from "../../lib/infraestructura/esquemas/proveedor"
-import { insertarProductoOcultoConSaldo, leerProductosInternos, sembrarCategorias } from "../../lib/modulos/productos/persistencia"
+import { insertarProductoOcultoConSaldo, leerProductosInternos, leerProductosParaRegistroVenta, sembrarCategorias } from "../../lib/modulos/productos/persistencia"
 import { crearContratoInventario } from "../../lib/modulos/inventario/persistencia"
 import { registrarAjuste } from "../../lib/modulos/inventario/ajustes"
 import { registrarCompra } from "../../lib/modulos/compras/registro"
@@ -93,8 +93,10 @@ export async function sembrarDemo(db: NodePgDatabase, imagenes: Record<string, R
         if (c.anulada) exigirOk(await anularCompra(bd, inventario, leer, { compraId: r.compra.id, actorId: actor.id }))
       } })),
       ...plan.ventas.map(v => ({ fecha: v.fecha, orden: 1, ejecutar: async () => {
-        const r = exigirOk(await registrarVenta(bd, inventario, leer, { claveSolicitud: v.clave, fechaOperacion: v.fecha,
-          comprador: null, lineas: v.lineas, actorId: actor.id }))
+        const revisados = await leer([...new Set(v.lineas.map(l => l.productoId))])
+        const preciosRevisados = revisados.map(p => ({ productoId: p.id, precio: p.precio }))
+        const r = exigirOk(await registrarVenta(bd, inventario, leerProductosParaRegistroVenta, { claveSolicitud: v.clave, fechaOperacion: v.fecha,
+          comprador: null, lineas: v.lineas, preciosRevisados, actorId: actor.id }))
         if (v.anulada) exigirOk(await anularVenta(bd, inventario, { ventaId: r.venta.id, actorId: actor.id }))
       } })),
       ...plan.gastos.map(g => ({ fecha: g.fecha, orden: 2, ejecutar: async () => {

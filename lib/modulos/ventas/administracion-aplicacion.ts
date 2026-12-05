@@ -4,6 +4,7 @@ import { exigirAdministradora } from "@/lib/modulos/autenticacion/exigir-adminis
 import { obtenerAdministracionInventario } from "@/lib/modulos/inventario/administracion-aplicacion"
 import { crearContratoInventario } from "@/lib/modulos/inventario/persistencia"
 import { consultarProductosInternos } from "@/lib/modulos/productos/consultar-productos-internos"
+import { leerProductosParaRegistroVenta } from "@/lib/modulos/productos/persistencia"
 import { crearAdministracionVentas } from "./administracion"
 
 // Composicion real de Ventas: base, sesion de Auth, contrato de Inventario y contrato interno de
@@ -15,6 +16,7 @@ export function obtenerAdministracionVentas() {
     exigir: exigirAdministradora,
     contrato: crearContratoInventario(db),
     consultarProductos: consultarProductosInternos,
+    leerProductosParaRegistro: leerProductosParaRegistroVenta,
     consultarSaldos: async (encabezados) =>
       (await obtenerAdministracionInventario().consultar(encabezados)).filas.map((f) => ({
         productoId: f.productoId,

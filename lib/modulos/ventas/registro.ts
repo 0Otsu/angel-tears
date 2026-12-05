@@ -14,6 +14,7 @@ import type {
   ResultadoRegistroVenta,
 } from "@/lib/modulos/ventas/contrato"
 import { calcularVenta, contenidoDeSolicitud, evaluarEntradaVenta } from "@/lib/modulos/ventas/reglas-venta"
+import { centavosADecimal, decimalACentavos, multiplicarCentavos } from "@/lib/modulos/compras/dinero"
 
 // Registro de ventas (change implement-sales, 3.1 y 3.2; decisiones F1-F7 y B6). Sin sesion ni
 // Next: la Action que lo llame debe exigir la Administradora y pasar su ID como `actorId`.
@@ -47,12 +48,32 @@ export async function registrarVenta(
   const [previa] = await db.select().from(venta).where(eq(venta.claveSolicitud, comando.claveSolicitud))
   if (previa) return resolverExistente(db, previa, huella)
 
-  const productos = await leerProductos([...new Set(entrada.lineas.map((l) => l.productoId))])
-  const calculo = calcularVenta(entrada.lineas, productos)
-  if (!calculo.ok) return { estado: "producto_no_encontrado", productoIds: calculo.productosDesconocidos }
-
   try {
     return await db.transaction(async (tx): Promise<ResultadoRegistroVenta> => {
+      const ids = [...new Set(entrada.lineas.map(l => l.productoId))]
+      const productos = await leerProductos(ids, tx)
+      // Mientras se esperaban los productos otra transaccion pudo confirmar la misma clave.
+      const [confirmada] = await tx.select().from(venta).where(eq(venta.claveSolicitud, comando.claveSolicitud))
+      if (confirmada) return resolverExistente(tx, confirmada, huella)
+
+      const calculo = calcularVenta(entrada.lineas, productos)
+      if (!calculo.ok) return { estado: "producto_no_encontrado", productoIds: calculo.productosDesconocidos }
+
+      const revisados = new Map(comando.preciosRevisados.map(p => [p.productoId, decimalACentavos(p.precio)]))
+      if (ids.some(id => revisados.get(id) == null)) {
+        return { estado: "datos_invalidos", errores: [{ campo: "lineas", codigo: "PRECIOS_NO_REVISADOS" }] }
+      }
+      const vigentes = new Map(calculo.lineas.map(l => [l.productoId, l.precioUnitarioHistorico]))
+      const cambios = ids.flatMap(productoId => {
+        const precioRevisado = centavosADecimal(revisados.get(productoId)!)
+        const precioVigente = vigentes.get(productoId)!
+        return precioRevisado === precioVigente ? [] : [{ productoId, precioRevisado, precioVigente }]
+      })
+      if (cambios.length) {
+        const revisado = calculo.lineas.reduce((total, l) => total + multiplicarCentavos(revisados.get(l.productoId)!, l.cantidad), BigInt(0))
+        return { estado: "precios_cambiados", totalRevisado: centavosADecimal(revisado), totalVigente: calculo.total, cambios }
+      }
+
       const [cabecera] = await tx
         .insert(venta)
         .values({

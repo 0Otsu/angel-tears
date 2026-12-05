@@ -26,6 +26,12 @@ Ventas y Compras SHALL ofrecer búsqueda, selección directa y cantidades de los
 - **WHEN** la administradora confirma una operación válida
 - **THEN** se presenta el resultado confirmado y puede iniciar otra desde el mismo diálogo
 
+#### Scenario: Cambio del precio revisado en una venta
+
+- **WHEN** un precio unitario vigente difiere del mostrado en la revisión
+- **THEN** la venta no se confirma y no genera movimientos de stock ni importes registrados
+- **AND** se conservan los productos y cantidades, se muestra la diferencia y se exige una nueva confirmación con los precios vigentes
+
 #### Scenario: Error de disponibilidad o resultado incierto
 
 - **WHEN** falla la validación de stock o no se conoce el resultado de la solicitud

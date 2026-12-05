@@ -1,7 +1,7 @@
 // Tipos de la administracion de Ventas (change implement-sales, 5.1 y 5.2). Puros: los comparten
 // el servidor y los componentes cliente sin arrastrar base de datos.
 
-import type { VentaDetalle } from "@/lib/modulos/ventas/contrato"
+import type { PreciosCambiadosVenta, VentaDetalle } from "@/lib/modulos/ventas/contrato"
 
 export type ProductoParaVender = {
   productoId: string
@@ -25,6 +25,7 @@ export type ErroresRegistroVenta = {
 export type ResultadoRegistroAdmin =
   | { estado: "ok"; venta: VentaDetalle; repetido: boolean }
   | { estado: "datos_invalidos"; errores: ErroresRegistroVenta }
+  | PreciosCambiadosVenta
   | { estado: "conflicto_solicitud" }
   | { estado: "producto_no_encontrado"; productoIds: readonly string[] }
   | { estado: "stock_insuficiente"; productoId: string; disponible: number; requerido: number }

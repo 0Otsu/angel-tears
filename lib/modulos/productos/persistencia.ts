@@ -67,3 +67,8 @@ export async function leerProductosInternos(bd: Pick<Bd, "select">, ids: readonl
   const filas = await consultaProductosInternos(bd, ids)
   return filas.map(({ imagenUrl, ...fila }) => ({ ...fila, ...(imagenUrl ? { imagenUrl } : {}) }))
 }
+
+/** Bloquea los productos en orden de ID hasta confirmar o revertir la venta. */
+export function leerProductosParaRegistroVenta(ids: readonly string[], tx: Pick<TransaccionProducto, "select">) {
+  return consultaProductosInternos(tx, ids).for("share", { of: producto })
+}

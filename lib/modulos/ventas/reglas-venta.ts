@@ -46,7 +46,7 @@ export type EntradaVentaValida = {
 export type ErrorEntradaVenta =
   | { readonly campo: "fechaOperacion"; readonly codigo: "FECHA_INVALIDA" }
   | { readonly campo: "comprador"; readonly codigo: "COMPRADOR_INVALIDO" }
-  | { readonly campo: "lineas"; readonly codigo: "SIN_LINEAS" }
+  | { readonly campo: "lineas"; readonly codigo: "SIN_LINEAS" | "PRECIOS_NO_REVISADOS" }
   | {
       readonly campo: "productoId" | "cantidad"
       /** Indice (0-based) de la linea con el problema. */

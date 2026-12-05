@@ -5,7 +5,7 @@ import { ajusteStock, inventario, movimientoStock } from "@/lib/infraestructura/
 import { producto } from "@/lib/infraestructura/esquemas/producto"
 import { venta, ventaLinea } from "@/lib/infraestructura/esquemas/venta"
 import { crearContratoInventario } from "@/lib/modulos/inventario/persistencia"
-import { insertarProductoOcultoConSaldo, sembrarCategorias } from "@/lib/modulos/productos/persistencia"
+import { insertarProductoOcultoConSaldo, leerProductosParaRegistroVenta, sembrarCategorias } from "@/lib/modulos/productos/persistencia"
 import { anularVenta } from "@/lib/modulos/ventas/anulacion"
 import type { ComandoRegistrarVenta, ResultadoRegistroVenta } from "@/lib/modulos/ventas/contrato"
 import { listarVentas, obtenerVenta, resumirVentas } from "@/lib/modulos/ventas/lectura"
@@ -29,11 +29,6 @@ describe("anulacion y consulta de ventas sobre PostgreSQL", () => {
   }
   const contrato = () => crearContratoInventario(db())
 
-  const leerProductos = (ids: readonly string[]) =>
-    db()
-      .select({ id: producto.id, nombre: producto.nombre, precio: producto.precio })
-      .from(producto)
-      .where(inArray(producto.id, [...ids]))
 
   async function limpiar() {
     await db().delete(movimientoStock)
@@ -58,12 +53,13 @@ describe("anulacion y consulta de ventas sobre PostgreSQL", () => {
       claveSolicitud: crypto.randomUUID(),
       fechaOperacion: "2026-11-05",
       lineas: [{ productoId: PRODUCTO_A, cantidad: 2 }],
+      preciosRevisados: [{ productoId: PRODUCTO_A, precio: "10.10" }, { productoId: PRODUCTO_B, precio: "0.10" }],
       actorId: ACTOR,
       ...cambios,
     }
   }
 
-  const registrar = (cmd: ComandoRegistrarVenta) => registrarVenta(db(), contrato(), leerProductos, cmd)
+  const registrar = (cmd: ComandoRegistrarVenta) => registrarVenta(db(), contrato(), leerProductosParaRegistroVenta, cmd)
   const anular = (ventaId: string) => anularVenta(db(), contrato(), { ventaId, actorId: ACTOR })
 
   async function venderOk(cambios: Partial<ComandoRegistrarVenta> = {}) {

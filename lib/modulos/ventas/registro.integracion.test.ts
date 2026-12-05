@@ -6,7 +6,7 @@ import { producto } from "@/lib/infraestructura/esquemas/producto"
 import { venta, ventaLinea } from "@/lib/infraestructura/esquemas/venta"
 import type { ContratoInventario } from "@/lib/modulos/inventario/contrato"
 import { crearContratoInventario } from "@/lib/modulos/inventario/persistencia"
-import { insertarProductoOcultoConSaldo, sembrarCategorias } from "@/lib/modulos/productos/persistencia"
+import { insertarProductoOcultoConSaldo, leerProductosParaRegistroVenta, sembrarCategorias } from "@/lib/modulos/productos/persistencia"
 import type { ComandoRegistrarVenta, ResultadoRegistroVenta } from "@/lib/modulos/ventas/contrato"
 import { registrarVenta } from "@/lib/modulos/ventas/registro"
 import { crearConexionPruebas } from "@/pruebas/arnes-bd"
@@ -27,12 +27,6 @@ describe("registro de ventas sobre PostgreSQL", () => {
   }
   const contrato = () => crearContratoInventario(db())
 
-  // Lectura de Producto como la hara el borde: nombre y precio vigentes, ocultos incluidos.
-  const leerProductos = (ids: readonly string[]) =>
-    db()
-      .select({ id: producto.id, nombre: producto.nombre, precio: producto.precio })
-      .from(producto)
-      .where(inArray(producto.id, [...ids]))
 
   async function limpiar() {
     await db().delete(movimientoStock)
@@ -57,13 +51,14 @@ describe("registro de ventas sobre PostgreSQL", () => {
       claveSolicitud: crypto.randomUUID(),
       fechaOperacion: "2026-11-05",
       lineas: [{ productoId: PRODUCTO_A, cantidad: 2 }],
+      preciosRevisados: [{ productoId: PRODUCTO_A, precio: "10.10" }, { productoId: PRODUCTO_B, precio: "0.10" }],
       actorId: ACTOR,
       ...cambios,
     }
   }
 
   const registrar = (cmd: ComandoRegistrarVenta, inventarioContrato: ContratoInventario = contrato()) =>
-    registrarVenta(db(), inventarioContrato, leerProductos, cmd)
+    registrarVenta(db(), inventarioContrato, leerProductosParaRegistroVenta, cmd)
 
   async function sinEfectos() {
     expect(await db().select().from(venta)).toHaveLength(0)
@@ -274,6 +269,56 @@ describe("registro de ventas sobre PostgreSQL", () => {
   })
 
   describe("concurrencia (3.3)", () => {
+    it("no registra si cambian precios unitarios aunque el total siga igual", async () => {
+      const mismo = comando({ lineas: [{ productoId: PRODUCTO_A, cantidad: 1 }, { productoId: PRODUCTO_B, cantidad: 1 }] })
+      await db().update(producto).set({ precio: "10.15" }).where(eq(producto.id, PRODUCTO_A))
+      await db().update(producto).set({ precio: "0.05" }).where(eq(producto.id, PRODUCTO_B))
+
+      expect(await registrar(mismo)).toEqual({
+        estado: "precios_cambiados", totalRevisado: "10.20", totalVigente: "10.20",
+        cambios: [
+          { productoId: PRODUCTO_A, precioRevisado: "10.10", precioVigente: "10.15" },
+          { productoId: PRODUCTO_B, precioRevisado: "0.10", precioVigente: "0.05" },
+        ],
+      })
+      await sinEfectos()
+      expect(await saldoDe(PRODUCTO_A)).toBe(5)
+      expect(await saldoDe(PRODUCTO_B)).toBe(5)
+
+      const revisado = { ...mismo, preciosRevisados: [{ productoId: PRODUCTO_A, precio: "10.15" }, { productoId: PRODUCTO_B, precio: "0.05" }] }
+      const registrada = ok(await registrar(revisado))
+      expect(registrada.venta.lineas.map(l => l.precioUnitario)).toEqual(["10.15", "0.05"])
+      expect(ok(await registrar(revisado)).repetido).toBe(true)
+      expect(await db().select().from(venta)).toHaveLength(1)
+      expect(await db().select().from(movimientoStock)).toHaveLength(2)
+    })
+
+    it("bloquea cambios del precio entre su verificación y el commit", async () => {
+      const alcanzado = Promise.withResolvers<void>()
+      const continuar = Promise.withResolvers<void>()
+      const base = contrato()
+      const pendiente = registrar(comando(), {
+        ...base,
+        aplicarMovimientos: async (...args) => {
+          alcanzado.resolve()
+          await continuar.promise
+          return base.aplicarMovimientos(...args)
+        },
+      })
+      try {
+        await Promise.race([alcanzado.promise, pendiente.then(() => { throw new Error("La venta terminó antes de aplicar stock") })])
+        await expect(db().transaction(async tx => {
+          await tx.execute(sql`SET LOCAL lock_timeout = '150ms'`)
+          await tx.update(producto).set({ precio: "12.00" }).where(eq(producto.id, PRODUCTO_A))
+        })).rejects.toMatchObject({ cause: { code: "55P03" } })
+      } finally {
+        continuar.resolve()
+        expect(ok(await pendiente).venta.total).toBe("20.20")
+      }
+      await db().update(producto).set({ precio: "12.00" }).where(eq(producto.id, PRODUCTO_A))
+      expect(await saldoDe(PRODUCTO_A)).toBe(3)
+    })
+
     it("tres envios simultaneos de la misma solicitud producen un unico efecto", async () => {
       const mismo = comando({ lineas: [{ productoId: PRODUCTO_A, cantidad: 2 }] })
 

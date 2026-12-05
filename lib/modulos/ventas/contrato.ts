@@ -1,4 +1,5 @@
 import type { Paginacion } from "@/lib/paginacion"
+import type { NodePgDatabase } from "drizzle-orm/node-postgres"
 // Tipos publicos de Ventas (change implement-sales, 1.2). Puros: los comparten el servidor y los
 // componentes cliente sin arrastrar base de datos. Ventas depende de otros modulos solo por sus
 // contratos: `ContratoInventario` (aplicarMovimientos, consultarMovimientosDeOrigen) y la lectura
@@ -10,7 +11,15 @@ import type { ErrorEntradaVenta, ProductoVendible } from "@/lib/modulos/ventas/r
 /** Puerto de Producto: nombre y precio vigentes por ID; un ID inexistente se omite. */
 export type LeerProductosVendibles = (
   productoIds: readonly string[],
+  tx: Pick<NodePgDatabase, "select">,
 ) => Promise<readonly ProductoVendible[]>
+
+export type PreciosCambiadosVenta = {
+  estado: "precios_cambiados"
+  totalRevisado: string
+  totalVigente: string
+  cambios: readonly { productoId: string; precioRevisado: string; precioVigente: string }[]
+}
 
 export type EstadoVenta = "CONFIRMADA" | "ANULADA"
 
@@ -93,6 +102,7 @@ export type ComandoRegistrarVenta = {
   readonly fechaOperacion: unknown
   readonly comprador?: unknown
   readonly lineas: unknown
+  readonly preciosRevisados: readonly { productoId: string; precio: string }[]
   readonly actorId: string
 }
 
@@ -106,6 +116,7 @@ export type ResultadoRegistroVenta =
       productosAfectados: readonly string[]
     }
   | { estado: "datos_invalidos"; errores: ErrorEntradaVenta[] }
+  | PreciosCambiadosVenta
   /** La misma clave ya se uso con otro contenido. */
   | { estado: "conflicto_solicitud" }
   | { estado: "producto_no_encontrado"; productoIds: readonly string[] }
