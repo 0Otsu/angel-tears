@@ -18,3 +18,9 @@ export const configuracionPrueba: ConfiguracionNegocio = {
   telefonoWhatsApp: "5491100000000",
   usuarioInstagram: "accesorios.prueba",
 }
+
+export const configuracionInicialPrueba: ConfiguracionNegocio = {
+  ...configuracionPrueba,
+  direccion: "Avenida de prueba 456",
+  telefonoWhatsApp: "5491100000001",
+}

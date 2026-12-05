@@ -64,7 +64,7 @@ for (const [vista, width, height] of [["desktop", 1440, 1000], ["mobile", 390, 8
       await page.goto(`/admin/productos/${id}/editar?paso=imagen`)
       await expect(panel.getByRole("list", { name: "Imágenes guardadas" }).getByRole("listitem")).toHaveCount(2)
       await panel.getByRole("list", { name: "Imágenes guardadas" }).getByRole("listitem").first().getByRole("button", { name: "Quitar imagen" }).click()
-      await expect(panel.getByRole("note")).toContainText("limpiar")
+      await expect(panel.getByRole("note")).toContainText("No pudimos confirmar que se eliminó la imagen anterior")
       await expect(panel.getByRole("list", { name: "Imágenes guardadas" }).getByRole("listitem")).toHaveCount(1)
       await panel.getByRole("button", { name: "Quitar imagen" }).click()
       await expect(panel.getByRole("alert")).toContainText("última imagen")

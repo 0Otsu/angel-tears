@@ -9,7 +9,7 @@ import { crearVerificadorDeSesion } from "@/lib/modulos/autenticacion/verificado
 import { datosLocal, serializarDatosEstructurados } from "@/lib/modulos/catalogo/datos-estructurados"
 import { proyectarNegocioPublico } from "@/lib/negocio-publico"
 import { crearConexionPruebas } from "@/pruebas/arnes-bd"
-import { configuracionPrueba } from "@/pruebas/fixtures/configuracion-negocio"
+import { configuracionInicialPrueba, configuracionPrueba } from "@/pruebas/fixtures/configuracion-negocio"
 import type { ConexionBd } from "@/lib/infraestructura/conexion-bd"
 import { editarConfiguracionNegocio } from "./administracion"
 import type { ConfiguracionNegocio } from "./contrato"
@@ -34,16 +34,9 @@ describe("Configuración del negocio en PostgreSQL", () => {
     }
   })
 
-  it("la migración deja una sola configuración con los datos iniciales", async () => {
+  it("solo permite una configuración y conserva el fixture inicial", async () => {
     expect(await conexion.db.select().from(configuracionNegocio)).toHaveLength(1)
-    expect(inicial).toMatchObject({
-      direccion: "Entre Ríos 924", localidad: "Concordia",
-      telefonoWhatsApp: "5493454266760",
-    })
-    const franja = [{ apertura: "17:00", cierre: "21:00" }]
-    expect(inicial.horarios).toEqual({
-      lunes: franja, martes: franja, miercoles: franja, jueves: franja, viernes: franja, sabado: [], domingo: [],
-    })
+    expect(inicial).toEqual(configuracionInicialPrueba)
     await expect(conexion.db.insert(configuracionNegocio).values({ ...inicial, id: 2 })).rejects.toThrow()
     expect(await leerConfiguracionNegocio(conexion.db)).toEqual(inicial)
   })

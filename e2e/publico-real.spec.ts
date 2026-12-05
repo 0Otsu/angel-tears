@@ -3,21 +3,25 @@ import { eq, inArray, sql } from "drizzle-orm"
 import { crearConexionBd } from "../lib/infraestructura/conexion-bd"
 import { producto, categoria } from "../lib/infraestructura/esquemas/producto"
 import { inventario } from "../lib/infraestructura/esquemas/inventario"
+import { configuracionNegocio } from "../lib/infraestructura/esquemas/configuracion-negocio"
 import { CATEGORIAS_INICIALES } from "../lib/modulos/productos/categorias"
 import { validarUrlBdPruebas } from "../pruebas/guardia-url-bd"
+import { configuracionInicialPrueba } from "../pruebas/fixtures/configuracion-negocio"
 import { readFile, writeFile } from "node:fs/promises"
 
 const con = () => crearConexionBd(validarUrlBdPruebas(process.env.DATABASE_URL_TEST, process.env.DATABASE_URL))
 const ids = Array.from({ length: 5 }, () => crypto.randomUUID())
 const slug = (indice: number) => `publico-${ids[indice]}`
-const nombres = ["Collar público real", "Collar relacionado", "Collar agotado", "Collar oculto", "Collar sin destacar"]
+const nombres = ["Collar público real", "Collar relacionado", "Collar agotado", "Collar oculto", "Pulsera sin destacar"]
 
 test.beforeAll(async () => {
   const conexion = con()
   try {
+    await conexion.db.insert(configuracionNegocio).values({ id: 1, ...configuracionInicialPrueba })
+      .onConflictDoUpdate({ target: configuracionNegocio.id, set: configuracionInicialPrueba })
     await conexion.db.insert(categoria).values(CATEGORIAS_INICIALES.map((c) => ({ ...c }))).onConflictDoNothing()
     for (const [indice, id] of ids.entries()) {
-      await conexion.db.insert(producto).values({ id, slug: slug(indice), nombre: nombres[indice], precio: "1250.50", categoriaCodigo: "collares", descripcion: "Descripción persistida del producto.", material: "Acero", cuidados: "Secar con paño suave.", publicado: indice !== 3, destacado: indice !== 4,
+      await conexion.db.insert(producto).values({ id, slug: slug(indice), nombre: nombres[indice], precio: "1250.50", categoriaCodigo: indice === 4 ? "pulseras" : "collares", descripcion: "Descripción persistida del producto.", material: "Acero", cuidados: "Secar con paño suave.", publicado: indice !== 3, destacado: indice !== 4,
         imagenAssetId: "asset-privado-e2e", imagenPublicId: "public-id-privado-e2e", imagenVersionProveedor: "1", imagenUrlSegura: "https://example.test/publico.png", imagenAncho: 640, imagenAlto: 640, imagenFormato: "png" })
       await conexion.db.insert(inventario).values({ productoId: id, cantidad: indice === 2 ? 0 : 2 })
     }
@@ -40,9 +44,16 @@ for (const [vista, width, height] of [["desktop", 1440, 1000], ["notebook", 1280
     await expect(page.getByRole("heading", { name: nombres[0], exact: true })).toBeVisible()
     await expect(page.getByRole("heading", { name: nombres[2], exact: true })).toHaveCount(0)
     await expect(page.getByRole("heading", { name: nombres[3], exact: true })).toHaveCount(0)
-    await page.getByRole("button", { name: "Anillos", exact: true }).click()
-    await expect(page.getByRole("status")).toContainText("No hay productos disponibles en esta categoría")
-    await page.getByRole("button", { name: "Collares", exact: true }).click()
+    await expect(page.getByRole("heading", { name: nombres[4], exact: true })).toBeVisible()
+    if (vista === "mobile") {
+      await page.getByRole("combobox", { name: "Filtrar por categoría" }).click()
+      await expect(page.getByRole("option", { name: "Anillos", exact: true })).toHaveCount(0)
+      await page.getByRole("option", { name: "Collares", exact: true }).click()
+    } else {
+      await expect(page.getByRole("button", { name: "Anillos", exact: true })).toHaveCount(0)
+      await page.getByRole("button", { name: "Collares", exact: true }).click()
+    }
+    await expect(page.getByRole("heading", { name: nombres[4], exact: true })).toHaveCount(0)
     await page.getByRole("heading", { name: nombres[0], exact: true }).click()
     await expect(page).toHaveURL(new RegExp(slug(0)))
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(nombres[0])
@@ -83,8 +94,12 @@ test("Home destacados reales y contenido confirmado conservado", async ({ page }
   const seleccion = page.getByRole("region", { name: "Accesorios para todos los días" })
   await expect(seleccion.getByRole("heading", { name: nombres[0], exact: true })).toBeVisible()
   for (const indice of [2, 3, 4]) await expect(seleccion.getByRole("heading", { name: nombres[indice], exact: true })).toHaveCount(0)
-  await expect(page.getByText(/Entre Ríos 924/).first()).toBeVisible()
-  await expect(page.getByRole("link", { name: "WhatsApp de Angel Tears (abre otra pestaña)" })).toHaveAttribute("href", "https://wa.me/5493454266760")
+  await expect(page.getByText(configuracionInicialPrueba.direccion, { exact: false }).first()).toBeVisible()
+  const whatsapp = page.getByRole("link", { name: "WhatsApp de Angel Tears (abre otra pestaña)" })
+  await expect(whatsapp).toHaveCount(2)
+  for (const enlace of await whatsapp.all()) {
+    await expect(enlace).toHaveAttribute("href", `https://wa.me/${configuracionInicialPrueba.telefonoWhatsApp}`)
+  }
 })
 
 test("metadata publica real comparte slug/contenido y evita canonical local", async ({ request }) => {
@@ -226,11 +241,12 @@ test("teclado, foco, alt y medicion local del publico", async ({ page }, info) =
   })
   await page.route("https://example.test/**", async (route) => route.fulfill({ contentType: "image/png", body: await readFile("public/images/products/angel-tears-rings.png") }))
   await page.goto("/catalogo")
-  const anillos = page.getByRole("button", { name: "Anillos", exact: true })
-  await anillos.focus()
+  const collares = page.getByRole("button", { name: "Collares", exact: true })
+  await collares.focus()
   await page.keyboard.press("Enter")
-  await expect(anillos).toHaveAttribute("aria-pressed", "true")
-  expect(await anillos.evaluate((boton) => getComputedStyle(boton).outlineStyle)).not.toBe("none")
+  await expect(collares).toHaveAttribute("aria-pressed", "true")
+  await expect(page.getByRole("heading", { name: nombres[4], exact: true })).toHaveCount(0)
+  expect(await collares.evaluate((boton) => getComputedStyle(boton).outlineStyle)).not.toBe("none")
   await page.goto(`/catalogo/${slug(0)}`)
   const imagenPrincipal = page.getByRole("img", { name: new RegExp(nombres[0]) })
   await imagenPrincipal.evaluate((imagen) => (imagen as HTMLImageElement).decode())
